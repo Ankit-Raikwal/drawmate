@@ -1,0 +1,43 @@
+{
+  "name": "claude-gemini-bridge",
+  "version": "0.2.0",
+  "description": "Let Claude Code hand images and questions to Gemini on your own Google AI plan, through Google's Antigravity CLI. No API keys.",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "claude-gemini-bridge": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "keywords": [
+    "claude-code",
+    "mcp",
+    "gemini",
+    "antigravity",
+    "image-generation",
+    "nano-banana",
+    "ui-mockup"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "setup": "node dist/index.js setup",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  }
+}
