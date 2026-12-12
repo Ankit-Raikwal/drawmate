@@ -32,9 +32,14 @@ It also installs a `gemini-design` skill that teaches Claude the brief → draw 
 
 ## Quota
 
-Images and questions use your Antigravity quota (a 5-hour window and a weekly window), which is separate from the Gemini app's own limits. `agy usage` or the `gemini_status` tool shows what is left. In testing, one image used about 0.35% of the 5-hour window and 0.09% of the weekly window on Google AI Pro; your numbers depend on your plan.
+Two limits apply, both separate from the Gemini app's own limits:
 
-To keep quota use low, the bridge runs `agy` on its cheapest model (`gemini-4-hydrogen-low`) from an empty folder, so it doesn't read your project, and sends it one short task per call.
+- **Antigravity model quota** (a 5-hour window and a weekly window). `agy usage` shows it. One image or question uses well under 1% of the 5-hour window.
+- **Image generation cap**, per 5-hour window. `agy usage` does not show it. On a Google AI Pro trial it ran out after 13 images while `agy usage` still showed 92% left. When it runs out, `gemini_image` says when it resets and refuses further image calls until then; `ask_gemini` keeps working.
+
+`gemini_status` shows both: the quota percentages and how many images were generated in the current window.
+
+To keep use low, the bridge runs `agy` on its cheapest model (`gemini-4-hydrogen-low`) from an empty folder, so it doesn't read your project, sends it one short task per call, and tells it to make exactly one image with no retakes.
 
 ## How it works
 

@@ -36,6 +36,7 @@ Treat the approved image as the design spec and implement it in the project's st
 
 ## Limits
 
-- Each image takes about 30-60 seconds and uses a little of the user's Antigravity quota. Don't generate variations nobody asked for.
-- If a call fails with a quota or sign-in message, run `gemini_status` and tell the user exactly what it says.
+- Each image takes about 30-60 seconds. Image generation has its own small cap per 5-hour window (a Google AI Pro trial ran out after 13 images), separate from the percentages `agy usage` shows. Spend it carefully: one image per idea, refine with targeted edits, and ask the user before drawing several directions at once.
+- If `gemini_image` says the image limit is used up, tell the user when it resets and offer to finish then. Don't retry before that; `ask_gemini` still works.
+- For a sign-in or install problem, run `gemini_status` and tell the user exactly what it says.
 - `ask_gemini` is for a second opinion or a question; send it one clear task with all the context it needs.

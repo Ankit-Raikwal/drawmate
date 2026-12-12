@@ -162,14 +162,6 @@ export async function usage(): Promise<{ group: string; buckets: Bucket[] }[]> {
   }));
 }
 
-function when(iso: string) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const mins = Math.max(0, Math.round((d.getTime() - Date.now()) / 60_000));
-  const rel = mins >= 1440 ? `${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h` : `${Math.floor(mins / 60)}h ${mins % 60}m`;
-  return `${d.toLocaleString()} (in ${rel})`;
-}
-
 export function formatUsage(groups: Awaited<ReturnType<typeof usage>>) {
   return groups
     .flatMap((g) => [`${g.group}:`, ...g.buckets.map((b) => `- ${b.name}: ${(b.remaining * 100).toFixed(1)}% left, refreshes ${when(b.reset)}`)])
@@ -190,6 +182,82 @@ function classify(raw: Raw, j: AgyJson | undefined, what: string): BridgeError {
     return new BridgeError(`Your Antigravity (agy) quota is used up: ${msg}\nIt refreshes on its own; run gemini_status to see when.`);
   }
   return new BridgeError(`${what} failed: ${msg}`);
+}
+
+// ---------------- image limit ----------------
+// Image generation has its own cap per 5-hour window that `agy usage` does not show (on a Google AI Pro trial
+// it ran out after 13 images while usage still read 92%). agy reports it only in the agent's reply text, with
+// the time until reset. We remember that reset time so later calls fail fast instead of burning quota.
+
+const STATE_FILE = path.join(os.homedir(), ".claude-gemini-bridge", "state.json");
+
+type State = { imageLimitUntil?: string };
+
+function readState(): State {
+  try {
+    return JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+function writeState(s: State) {
+  fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
+  fs.writeFileSync(STATE_FILE, JSON.stringify(s, null, 2));
+}
+
+/** When the image limit is known to be used up, the time it resets; otherwise undefined. */
+export function imageLimitUntil(): Date | undefined {
+  const until = readState().imageLimitUntil;
+  const d = until ? new Date(until) : undefined;
+  return d && d.getTime() > Date.now() ? d : undefined;
+}
+
+const QUOTA_TEXT = /exhausted your capacity|RESOURCE_EXHAUSTED|\b429\b|quota (?:exceeded|exhausted)/i;
+
+/** If agy's reply says the image quota ran out, record the reset time and return it. */
+export function noteImageLimit(reply: string): Date | undefined {
+  if (!QUOTA_TEXT.test(reply)) return undefined;
+  const m = reply.match(/reset[s]?\s+(?:after|in)\s+((?:\d+\s*[hms]\s*)+)/i);
+  let ms = 0;
+  for (const [, n, u] of (m?.[1] ?? "").matchAll(/(\d+)\s*([hms])/gi)) ms += Number(n) * { h: 3_600_000, m: 60_000, s: 1000 }[u.toLowerCase() as "h" | "m" | "s"];
+  const until = new Date(Date.now() + (ms || 30 * 60_000)); // unknown reset: assume 30 minutes
+  writeState({ ...readState(), imageLimitUntil: until.toISOString() });
+  return until;
+}
+
+export function clearImageLimit() {
+  const s = readState();
+  if (s.imageLimitUntil) writeState({ ...s, imageLimitUntil: undefined });
+}
+
+/** Images agy generated since `since` (from its own conversation logs), across every session on this machine. */
+export function imagesSince(since: Date): number {
+  const brain = path.join(DATA_DIR, "brain");
+  if (!fs.existsSync(brain)) return 0;
+  let count = 0;
+  for (const d of fs.readdirSync(brain, { withFileTypes: true })) {
+    if (!d.isDirectory()) continue;
+    const log = path.join(brain, d.name, ".system_generated", "logs", "transcript.jsonl");
+    if (!fs.existsSync(log) || fs.statSync(log).mtimeMs < since.getTime()) continue;
+    for (const line of fs.readFileSync(log, "utf8").split("\n")) {
+      if (!line.includes("Generated image is saved at")) continue;
+      try {
+        if (new Date(JSON.parse(line).created_at).getTime() >= since.getTime()) count++;
+      } catch {
+        // partial line
+      }
+    }
+  }
+  return count;
+}
+
+export function when(iso: string | Date) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  const mins = Math.max(0, Math.round((d.getTime() - Date.now()) / 60_000));
+  const rel = mins >= 1440 ? `${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h` : `${Math.floor(mins / 60)}h ${mins % 60}m`;
+  return `${d.toLocaleString()} (in ${rel})`;
 }
 
 // ---------------- tasks ----------------

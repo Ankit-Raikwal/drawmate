@@ -76,6 +76,11 @@ function deliverImages(images: string[], opts: { dir?: string; name?: string; hi
 const RULES =
   "Rules: do not create, copy, move or edit any files yourself, do not run terminal commands, and do not open or review the result.";
 
+const imageLimitText = (until: Date) =>
+  `Gemini's image limit for this 5-hour window is used up. It resets ${agy.when(until)}.\n` +
+  "This limit is separate from the percentages agy usage shows. Text questions (ask_gemini) still work. " +
+  "Tell the user, and offer to run the image then; don't retry before that.";
+
 // ---------------- gemini_image ----------------
 
 server.registerTool(
@@ -87,7 +92,8 @@ server.registerTool(
       "app and web screens, landing pages, logos, icons, illustrations, posters, product shots, and edits to existing images " +
       "(pass input_images). Write a detailed visual brief: layout, components, colors, exact text to render, style. The image " +
       "is saved to disk and returned so you can check it. To refine, call again with the same thread and describe only the change. " +
-      "Takes about 30-60 seconds.",
+      "Takes about 30-60 seconds. Image quota is small (a Google AI Pro trial allows about 13 per 5 hours): make one image per " +
+      "idea, and ask the user before generating several directions or variations.",
     inputSchema: {
       prompt: z.string().describe("Detailed visual brief for a new image, or (with a thread or input_images) the change to make."),
       input_images: z.array(z.string()).optional().describe("Absolute paths of images to edit, combine, or use as reference."),
@@ -99,6 +105,8 @@ server.registerTool(
   },
   safe(async (a) => {
     const files = checkFiles(a.input_images);
+    const blocked = agy.imageLimitUntil();
+    if (blocked) throw new BridgeError(imageLimitText(blocked));
     const prev = getThread(a.thread);
     const r = await agy.task({
       what: "Image generation",
@@ -114,11 +122,21 @@ server.registerTool(
             : ["Task: generate one image with your image generator.", `Brief: ${a.prompt}`];
         if (prev && names.length) lines.push(`Also use these images from the current folder: ${list}.`);
         if (a.aspect_ratio) lines.push(`Aspect ratio: ${a.aspect_ratio}.`);
-        lines.push(RULES, "When the image is saved, reply with only its absolute file path.");
+        lines.push(
+          "Ask your image generator for exactly one image, and tell it not to regenerate, retake or make variations: " +
+            "image quota is limited and the result is reviewed elsewhere.",
+          RULES,
+          "When the image is saved, reply with only its absolute file path.",
+        );
         return lines.join("\n");
       },
     });
-    if (!r.images.length) throw new BridgeError(`Gemini did not return an image.${r.text ? `\nGemini said: ${r.text}` : ""}`);
+    if (!r.images.length) {
+      const until = agy.noteImageLimit(r.text);
+      if (until) throw new BridgeError(imageLimitText(until));
+      throw new BridgeError(`Gemini did not return an image.${r.text ? `\nGemini said: ${r.text}` : ""}`);
+    }
+    agy.clearImageLimit();
     const out = deliverImages(r.images, { dir: a.save_dir, name: a.filename, hint: a.prompt });
     setThread(a.thread, r.conversationId, out.saved.at(-1));
     out.lines.push("", `[gemini via agy | ${r.seconds}s${a.thread ? ` | thread: ${a.thread}` : ""}]`);
@@ -187,7 +205,20 @@ server.registerTool(
     if (!bin) return text(`agy: NOT FOUND\n${agy.INSTALL_HELP}`);
     lines.push(`agy: ${bin} (${await agy.version().catch(() => "version unknown")})`);
     try {
-      lines.push("Signed in: yes", "", "Quota (agy, separate from the Gemini app):", agy.formatUsage(await agy.usage()));
+      const quota = await agy.usage();
+      lines.push("Signed in: yes", "", "Quota (agy, separate from the Gemini app):", agy.formatUsage(quota));
+      // The 5-hour window started 5 hours before it resets; images have their own cap within it.
+      const fiveHour = quota.flatMap((g) => g.buckets).find((b) => b.window === "5h");
+      const reset = fiveHour ? new Date(fiveHour.reset) : undefined;
+      const start = reset && !Number.isNaN(reset.getTime()) ? new Date(reset.getTime() - 5 * 3_600_000) : new Date(Date.now() - 5 * 3_600_000);
+      const blocked = agy.imageLimitUntil();
+      lines.push(
+        "",
+        `Images generated in this 5-hour window (all agy sessions): ${agy.imagesSince(start)}`,
+        blocked
+          ? `Image limit: USED UP, resets ${agy.when(blocked)}`
+          : "Image limit: has its own cap not shown above (a Google AI Pro trial hit it at 13 images); gemini_image reports the reset time when it runs out.",
+      );
       const m = await agy.models().catch(() => []);
       if (m.length) lines.push("", `Models: ${m.join(", ")} (bridge uses ${config.agy.model}; best = ${config.agy.bestModel})`);
     } catch (e) {
