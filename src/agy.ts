@@ -2,12 +2,12 @@
 // their Google AI plan, and Google's Antigravity FAQ allows calling it as a tool from another agent. We only hand
 // it one task per call (never use it as a raw model proxy), from an empty work folder so it does not spend quota
 // reading the user's project.
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { config } from "./config.js";
-import { BridgeError } from "./util.js";
+import { BridgeError, killTree, QuotaError, UnavailableError } from "./util.js";
 
 const IS_WIN = process.platform === "win32";
 const EXE = IS_WIN ? "agy.exe" : "agy";
@@ -61,28 +61,13 @@ export function findAgy(): string | null {
 
 function requireAgy(): string {
   const bin = findAgy();
-  if (!bin) throw new BridgeError(`Antigravity CLI (agy) is not installed or not found.\n${INSTALL_HELP}\nIf it is installed somewhere unusual, set AGY_PATH to the full path of ${EXE}.`);
+  if (!bin) throw new UnavailableError(`Antigravity CLI (agy) is not installed or not found.\n${INSTALL_HELP}\nIf it is installed somewhere unusual, set AGY_PATH to the full path of ${EXE}.`);
   return bin;
 }
 
 // ---------------- running ----------------
 
 type Raw = { code: number | null; stdout: string; stderr: string; killed: boolean };
-
-function killTree(pid: number) {
-  if (IS_WIN) spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true });
-  else {
-    try {
-      process.kill(-pid, "SIGKILL");
-    } catch {
-      try {
-        process.kill(pid, "SIGKILL");
-      } catch {
-        // already gone
-      }
-    }
-  }
-}
 
 function exec(args: string[], cwd: string, hardTimeoutMs: number): Promise<Raw> {
   const bin = requireAgy();
@@ -99,7 +84,7 @@ function exec(args: string[], cwd: string, hardTimeoutMs: number): Promise<Raw> 
     }, hardTimeoutMs);
     child.on("error", (err: NodeJS.ErrnoException) => {
       clearTimeout(timer);
-      reject(err.code === "ENOENT" ? new BridgeError(`Could not start agy at ${bin}.\n${INSTALL_HELP}`) : err);
+      reject(err.code === "ENOENT" ? new UnavailableError(`Could not start agy at ${bin}.\n${INSTALL_HELP}`) : err);
     });
     child.on("close", (code) => {
       clearTimeout(timer);
@@ -177,9 +162,9 @@ function classify(raw: Raw, j: AgyJson | undefined, what: string): BridgeError {
   if (raw.killed || j?.finished_reason === "print_timeout" || /DEADLINE_EXCEEDED|print_timeout/i.test(blob)) {
     return new BridgeError(`${what} timed out. Gemini may still finish in the background; try again in a minute.`);
   }
-  if (/UNAUTHENTICATED|not (signed|logged) in|sign[ -]?in|log[ -]?in|credential|oauth/i.test(blob)) return new BridgeError(LOGIN_HELP);
+  if (/UNAUTHENTICATED|not (signed|logged) in|sign[ -]?in|log[ -]?in|credential|oauth/i.test(blob)) return new UnavailableError(LOGIN_HELP);
   if (/RESOURCE_EXHAUSTED|quota|rate.?limit|exhausted|\b429\b/i.test(blob)) {
-    return new BridgeError(`Your Antigravity (agy) quota is used up: ${msg}\nIt refreshes on its own; run gemini_status to see when.`);
+    return new QuotaError(`Your Antigravity (agy) quota is used up: ${msg}\nIt refreshes on its own; run gemini_status to see when.`);
   }
   return new BridgeError(`${what} failed: ${msg}`);
 }

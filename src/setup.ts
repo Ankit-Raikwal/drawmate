@@ -1,64 +1,93 @@
-// `npx claude-gemini-bridge setup`: checks agy, signs in if needed, installs the design skill, and prints the
-// command that registers the bridge with Claude Code.
+// `npx claude-gemini-bridge setup`: checks both ways of running the bridge (agy and the Gemini website), signs agy
+// in if it is installed, installs the design skill, and prints the command that registers the bridge with Claude Code.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import * as agy from "./agy.js";
 import { ROOT } from "./config.js";
+import * as web from "./web.js";
 
 const ok = (s: string) => console.log(`  ✓ ${s}`);
-const bad = (s: string) => console.log(`  ✗ ${s}`);
+const no = (s: string) => console.log(`  ✗ ${s}`);
+const info = (s: string) => console.log(`    ${s.replace(/\n/g, "\n    ")}`);
 
-export async function runSetup(): Promise<number> {
-  console.log("\nclaude-gemini-bridge setup\n");
-
-  // 1. agy installed?
+/** Way 1: agy installed and signed in? Returns its path when ready. */
+async function checkAgy(): Promise<string | undefined> {
+  console.log("Way 1: agy (Google's Antigravity CLI). Official, no account risk.");
   const bin = agy.findAgy();
   if (!bin) {
-    bad("Antigravity CLI (agy) not found.");
-    console.log(`\n${agy.INSTALL_HELP}\nThen run this setup again.\n`);
-    return 1;
+    no("Not installed. To use this way:");
+    info(agy.INSTALL_HELP);
+    return undefined;
   }
-  ok(`agy found: ${bin} (${await agy.version().catch(() => "version unknown")})`);
-
-  // 2. signed in? usage fails with a sign-in error when it is not.
+  ok(`Found: ${bin} (${await agy.version().catch(() => "version unknown")})`);
   let quota: Awaited<ReturnType<typeof agy.usage>> | undefined;
   try {
     quota = await agy.usage();
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (msg !== agy.LOGIN_HELP) {
-      bad(`agy check failed: ${msg}`);
-      return 1;
+      no(`Check failed: ${msg}`);
+      return undefined;
     }
-    console.log("  … agy is not signed in. Opening Google sign-in (use the account with your Google AI plan).");
+    console.log("  … not signed in. Opening Google sign-in (use the account with your Google AI plan).");
     spawnSync(bin, ["login"], { stdio: "inherit" });
     try {
       quota = await agy.usage();
     } catch (e2) {
-      bad(`Still not signed in: ${e2 instanceof Error ? e2.message : String(e2)}`);
-      return 1;
+      no(`Still not signed in: ${e2 instanceof Error ? e2.message : String(e2)}`);
+      return undefined;
     }
   }
   ok("Signed in.");
-  console.log(agy.formatUsage(quota).replace(/^/gm, "    "));
+  info(agy.formatUsage(quota));
+  return bin;
+}
 
-  // 3. design skill for Claude Code
+/** Way 2: the Gemini website signed in on the bridge's browser profile? */
+function checkWeb(launch: string): boolean {
+  console.log("\nWay 2: the Gemini website in a browser. More images a day and Gemini 4 Neon; against Google's terms, so use a spare account.");
+  const br = web.findBrowser();
+  if (!br) {
+    no("No Chrome or Edge found. Install Google Chrome to use this way.");
+    return false;
+  }
+  if (web.ready()) {
+    ok(`Ready: ${br.name}, signed in as ${web.signedInAs() ?? "unknown"}.`);
+    return true;
+  }
+  no("Not set up. To use this way, sign in once (read the README first):");
+  info(`${launch} web-login`);
+  return false;
+}
+
+export async function runSetup(): Promise<number> {
+  console.log("\nclaude-gemini-bridge setup\n");
+  const fromNpx = /[\\/](_npx|node_modules)[\\/]/.test(ROOT);
+  const launch = fromNpx ? "npx -y claude-gemini-bridge" : `node "${path.join(ROOT, "dist", "index.js")}"`;
+
+  const bin = await checkAgy();
+  const webReady = checkWeb(launch);
+  if (!bin && !webReady) console.log("\nSet up at least one of the two ways above, then run this setup again.");
+
+  // design skill for Claude Code
   const skillSrc = path.join(ROOT, "skills", "gemini-design");
   const skillDest = path.join(os.homedir(), ".claude", "skills", "gemini-design");
   if (fs.existsSync(skillSrc)) {
     fs.mkdirSync(path.dirname(skillDest), { recursive: true });
     fs.cpSync(skillSrc, skillDest, { recursive: true });
+    console.log("");
     ok(`Design skill installed: ${skillDest}`);
   }
 
-  // 4. registration command
-  const fromNpx = /[\\/](_npx|node_modules)[\\/]/.test(ROOT);
-  const onPath = (process.env.PATH ?? "").split(path.delimiter).some((d) => d && path.resolve(d) === path.dirname(bin));
+  // registration command
+  const onPath = bin ? (process.env.PATH ?? "").split(path.delimiter).some((d) => d && path.resolve(d) === path.dirname(bin)) : true;
   const env = onPath ? "" : ` -e AGY_PATH="${bin}"`;
-  const launch = fromNpx ? "npx -y claude-gemini-bridge" : `node "${path.join(ROOT, "dist", "index.js")}"`;
-  console.log(`\nLast step: register the bridge with Claude Code (once):\n\n  claude mcp add --scope user${env} gemini -- ${launch}\n`);
-  console.log("Then restart Claude Code and ask it for an image, e.g. \"make a mockup of a login screen with Gemini\".\n");
-  return 0;
+  console.log(`\nRegister the bridge with Claude Code (once):\n\n  claude mcp add --scope user${env} gemini -- ${launch}\n`);
+  console.log(
+    "Then restart Claude Code and ask it for an image, e.g. \"make a mockup of a login screen with Gemini\".\n" +
+      "With both ways set up, the bridge uses whichever has room; say \"use agy\" or \"use the website\" to choose.\n",
+  );
+  return bin || webReady ? 0 : 1;
 }

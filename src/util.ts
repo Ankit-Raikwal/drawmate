@@ -1,8 +1,41 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
 /** An error whose message is already written for the user. */
 export class BridgeError extends Error {}
+
+/** The image limit of one engine is used up until `until`. */
+export class ImageLimitError extends BridgeError {
+  constructor(
+    message: string,
+    readonly until: Date,
+  ) {
+    super(message);
+  }
+}
+
+/** An engine's overall quota is used up (not just images). */
+export class QuotaError extends BridgeError {}
+
+/** An engine can't be used right now: not installed, not signed in, or blocked by a robot check. */
+export class UnavailableError extends BridgeError {}
+
+/** Kill a process and its children (browsers and agy both spawn helpers). */
+export function killTree(pid: number) {
+  if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true });
+  else {
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // already gone
+      }
+    }
+  }
+}
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

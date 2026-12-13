@@ -2,63 +2,107 @@
 
 Claude Code can't draw. This MCP server lets it hand pictures and questions to Gemini, on the Google AI plan you already pay for, and get the result back in the same chat. Ask for a mockup, Claude writes the brief, Gemini draws it, Claude looks at it, asks for fixes, and can then build it as real code.
 
-No API keys. It runs through Google's own [Antigravity CLI](https://antigravity.google/docs/cli/install) (`agy`), which you sign in to once with your Google account. Google's Antigravity FAQ allows calling `agy` as a tool from another agent.
+No API keys. There are two ways to run it, and you choose: set up one or both.
+
+| | **Way 1: agy** | **Way 2: the Gemini website** |
+|---|---|---|
+| What it is | Google's own [Antigravity CLI](https://antigravity.google/docs/cli/install), signed in once with your Google account | gemini.google.com in a real browser (Chrome or Edge) on its own profile, signed in once |
+| Images | About 13 per 5 hours on a Google AI Pro trial | About 100 a day on the site; the bridge caps itself at 40 |
+| Models for questions | Gemini 4 Hydrogen (low to xhigh) | Gemini 4 Hydrogen, and Gemini 4 Neon ("Deeper analysis") |
+| Speed | Image about 35–40 s, question about 20 s | Image about 60 s, question 20–35 s, plus a short wait between requests |
+| Local files | Read directly | Uploaded through the page |
+| Account risk | None: Google's Antigravity FAQ allows calling `agy` as a tool from another agent | **Against Google's terms; the account could be restricted.** Use a spare Google account with your AI plan, never your main one |
+| Breaks when | Rarely | Google changes the Gemini page (until the bridge is updated) |
+
+With both set up you can pick per request ("draw this on the website", "ask agy"), or set a default: `agy`, `web`, or `both` (whichever has room, switching when one runs out). If you never choose, the default follows what you set up. Every result says which way made it.
 
 | Tool | What it does |
 |---|---|
-| `gemini_image` | Generate or edit an image (Nano Banana): UI screens, logos, icons, illustrations, edits to your own images. The image shows up in the chat and is saved to `output/`. Reuse a `thread` name to keep editing the same image. |
-| `ask_gemini` | Give Gemini a question or task: second opinion, review, research, or analysis of local files. |
-| `gemini_status` | Is `agy` installed and signed in, how much quota is left, when it refreshes. |
+| `gemini_image` | Generate or edit an image (Nano Banana): UI screens, logos, icons, illustrations, edits to your own images. The image shows up in the chat and is saved to `output/`. Reuse a `thread` name to keep editing the same image. `engine`: `agy`, `web` or `both`. |
+| `ask_gemini` | Give Gemini a question or task: second opinion, review, research, or analysis of local files. `quality: "best"` is Hydrogen high on agy, Gemini 4 Neon on the website. `engine`: `agy`, `web` or `both`. |
+| `gemini_settings` | Show or change your default: `agy`, `web` or `both`. Claude calls it when you say "use the website from now on". |
+| `gemini_status` | Both ways side by side: set up and signed in, quota left and when it refreshes, today's website use, your default. |
 | `gemini_video`, `gemini_job`, `gemini_speech`, `gemini_models` | Optional pro mode, only when `GEMINI_API_KEY` is set. Billed to that key. |
 
 It also installs a `gemini-design` skill that teaches Claude the brief → draw → check → refine → build loop.
 
 ## Setup
 
-1. Install Antigravity CLI and sign in once:
-   - Windows (PowerShell): `irm https://antigravity.google/cli/install.ps1 | iex`
-   - macOS / Linux: `curl -fsSL https://antigravity.google/cli/install.sh | bash`
-   - then `agy login` with the Google account that has your AI plan
-2. Build the bridge and run its setup check:
+1. Build the bridge:
    ```
    npm install && npm run build
+   ```
+2. Set up one or both ways:
+   - **agy:** install Antigravity CLI, then `agy login` with the Google account that has your AI plan.
+     - Windows (PowerShell): `irm https://antigravity.google/cli/install.ps1 | iex`
+     - macOS / Linux: `curl -fsSL https://antigravity.google/cli/install.sh | bash`
+   - **The website:** read [the website way](#the-website-way) first, then run `node dist/index.js web-login` and sign in with a spare account.
+3. Run the setup check:
+   ```
    npm run setup
    ```
-   Setup checks `agy`, signs you in if needed, installs the design skill to `~/.claude/skills/`, and prints the command to register the server, for example:
+   It shows which ways are ready, signs agy in if needed, installs the design skill to `~/.claude/skills/`, and prints the command to register the server, for example:
    ```
    claude mcp add --scope user gemini -- node /path/to/claude-gemini-bridge/dist/index.js
    ```
-3. Restart Claude Code. `/mcp` should show `gemini` connected. Try: "Use Gemini to make a mockup of a login screen for a fitness app."
+4. Restart Claude Code. `/mcp` should show `gemini` connected. Try: "Use Gemini to make a mockup of a login screen for a fitness app."
 
-## Quota
+## Way 1: agy
 
-Two limits apply, both separate from the Gemini app's own limits:
+Each tool call runs `agy -p "<task>" --output-format json` in a temporary folder, one call at a time, with a time limit. Input files are copied into that folder for the task and removed afterwards. Generated images are picked up from agy's conversation folder (`~/.gemini/antigravity-cli/brain/<conversation id>/`) and copied into `output/` of the project Claude Code is running in. A `thread` maps to an agy conversation (stored in `output/.gemini-threads.json`), so follow-up edits keep the same design.
+
+Two limits apply, both separate from the Gemini app's own:
 
 - **Antigravity model quota** (a 5-hour window and a weekly window). `agy usage` shows it. One image or question uses well under 1% of the 5-hour window.
-- **Image generation cap**, per 5-hour window. `agy usage` does not show it. On a Google AI Pro trial it ran out after 13 images while `agy usage` still showed 92% left. When it runs out, `gemini_image` says when it resets and refuses further image calls until then; `ask_gemini` keeps working.
+- **Image generation cap**, per 5-hour window. `agy usage` doesn't show it. On a Google AI Pro trial it ran out after 13 images while `agy usage` still showed 92% left. When it runs out, `gemini_image` says when it resets.
 
-`gemini_status` shows both: the quota percentages and how many images were generated in the current window.
+To keep use low, the bridge runs `agy` on its cheapest model (`gemini-4-hydrogen-low`) from an empty folder, so it doesn't read your project, sends it one short task per call, and tells it to make exactly one image with no retakes. Use it for tasks, not as a raw chat pipe: Google's Antigravity terms ban using `agy` as a model proxy for an external agent loop.
 
-To keep use low, the bridge runs `agy` on its cheapest model (`gemini-4-hydrogen-low`) from an empty folder, so it doesn't read your project, sends it one short task per call, and tells it to make exactly one image with no retakes.
+## The website way
 
-## How it works
+**Google's terms don't allow automating the Gemini website, and the account could be restricted.** Use a spare Google account that has your AI plan (a family-shared member works), never your main one.
 
-Each tool call runs `agy -p "<task>" --output-format json` in a temporary folder, one call at a time, with a time limit. Input files are copied into that folder for the task and removed afterwards. Generated images are picked up from agy's conversation folder (`~/.gemini/antigravity-cli/brain/<conversation id>/`) and copied into `output/` of the project Claude Code is running in. A `thread` maps to an agy conversation id (stored in `output/.gemini-threads.json`), so follow-up edits keep the same design.
+Sign in once:
+
+```
+node dist/index.js web-login
+```
+
+That opens Chrome or Edge (whichever is installed) with the bridge's own profile in `~/.claude-gemini-bridge/web/profile`. Sign in with the spare account, wait for the Gemini page, close the window. The bridge checks the sign-in and the website way is ready. Treat that profile folder like a password.
+
+How it works:
+
+- Your installed Chrome or Edge runs as a normal browser process, off screen, controlled with [Patchright](https://github.com/Kaliiiiiiiiii-Vinyzu/patchright). Prompts go in as one paste; images come from Gemini's own full-size download button. A `thread` maps to the Gemini chat.
+- It handles the page like a person: a few seconds of moving the cursor after each page load, the cursor travelling to every button in small steps, random pauses. Gemini 4 Neon refuses requests without this.
+- It's paced: one request at a time, at least 25 seconds between images and 8 between questions (randomised), daily caps of 40 images and 100 questions. The browser closes after 10 idle minutes.
+- If Gemini says the image limit is reached, or Google shows a robot check, it pauses and says until when. If Gemini replies with one of its error messages, the bridge reports an error.
+- If Gemini shows a notice that asks you to agree to something (for example before your first upload), the bridge stops and tells you; it never clicks Agree itself.
+
+## Switching
+
+- **Per request:** say which way ("use the website for this one"); Claude passes `engine`.
+- **Default:** say "use agy from now on" (or the website, or both); Claude calls `gemini_settings`. Saved in `~/.claude-gemini-bridge/settings.json`.
+- **Threads:** an image thread can move to the other way: its last image is sent along to edit. A question thread can't move; switching starts a new conversation, and the reply says so.
 
 ## Settings
 
-All optional; see `.env.example`: `AGY_PATH`, `GEMINI_BRIDGE_OUT`, model and timeout overrides, and `GEMINI_API_KEY` for pro mode.
+All optional; see `.env.example`.
+
+- agy: `AGY_PATH`, `GEMINI_BRIDGE_AGY_MODEL`, `GEMINI_BRIDGE_AGY_MODEL_BEST`, `GEMINI_BRIDGE_IMAGE_TIMEOUT`, `GEMINI_BRIDGE_TEXT_TIMEOUT`.
+- Website: `GEMINI_BRIDGE_WEB=0` turns it off, `GEMINI_WEB_SHOW=1` shows the browser window, `GEMINI_WEB_DAILY_CAP`, `GEMINI_WEB_DAILY_TEXT_CAP`, `GEMINI_WEB_MIN_GAP` and `GEMINI_WEB_MIN_GAP_TEXT` (seconds), `GEMINI_WEB_IDLE_CLOSE` (minutes), `GEMINI_WEB_BROWSER` (path to Chrome or Edge), `GEMINI_WEB_URL` (e.g. `https://gemini.google.com/u/1/app`).
+- Both: `GEMINI_BRIDGE_ENGINE` (`agy`, `web` or `both`) sets a starting default; `gemini_settings` overrides it. `GEMINI_BRIDGE_OUT` sets the output folder.
+- Pro mode: `GEMINI_API_KEY` adds video and speech, billed to that key.
 
 ## Test without Claude
 
 ```
 node scripts/smoke.mjs gemini_status '{}'
-node scripts/smoke.mjs gemini_image '{"prompt":"app icon for a meditation app, minimal lotus, purple gradient","aspect_ratio":"1:1","thread":"icon"}'
+node scripts/smoke.mjs gemini_image '{"prompt":"app icon for a meditation app, minimal lotus, purple gradient","aspect_ratio":"1:1","thread":"icon","engine":"agy"}'
 node scripts/smoke.mjs gemini_image '{"prompt":"make the background teal","thread":"icon"}'
+node scripts/smoke.mjs ask_gemini '{"prompt":"why is the sky blue?","engine":"web","quality":"best"}'
 ```
 
 ## Limits
 
-- `agy` has no video or audio generation; those need pro mode.
-- Image quota limits aren't published; Google can change Antigravity's terms and quotas.
-- Use it for tasks, not as a raw chat pipe between models: Google's Antigravity terms ban using `agy` as a model proxy for an external agent loop.
+- Neither way makes video or audio; those need pro mode.
+- Quotas aren't published, and Google can change Antigravity's terms, the Gemini website, and their limits.

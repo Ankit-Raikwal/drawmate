@@ -34,9 +34,20 @@ To change an image the user already has, pass it in `input_images` with the chan
 
 Treat the approved image as the design spec and implement it in the project's stack with real components and styles. Match spacing, colors and hierarchy; use real icons and fonts, not a screenshot of the mockup.
 
+## Two ways to run: the user chooses
+
+The bridge runs Gemini in one of two ways, and the user decides which:
+
+- **agy**: Google's Antigravity CLI. Official, no account risk. About 13 images per 5 hours on a Pro trial.
+- **web**: the Gemini website in a browser on the user's spare account. More images a day (the bridge caps at 40), Gemini 4 Neon for questions, a little slower. Against Google's terms.
+- **both**: whichever has room, switching when one runs out.
+
+If the user names one for a request ("draw this on the website", "use agy"), pass `engine` on that call. If they want it from now on, call `gemini_settings` with `default_engine`. Otherwise leave `engine` out: their default applies. Each result ends with the way that made it; tell the user when it switched (the result says so).
+
 ## Limits
 
-- Each image takes about 30-60 seconds. Image generation has its own small cap per 5-hour window (a Google AI Pro trial ran out after 13 images), separate from the percentages `agy usage` shows. Spend it carefully: one image per idea, refine with targeted edits, and ask the user before drawing several directions at once.
-- If `gemini_image` says the image limit is used up, tell the user when it resets and offer to finish then. Don't retry before that; `ask_gemini` still works.
+- Each image takes about 30-60 seconds on agy, about a minute on the website plus the wait between images. Spend images carefully either way: one image per idea, refine with targeted edits, and ask the user before drawing several directions at once.
+- If `gemini_image` says one way's image limit is used up, tell the user when it resets and that the other way is an option (if `gemini_status` shows it ready). Don't retry the same way before the reset.
+- If the website stops at a notice that asks the user to agree to something, tell the user what it says; don't try to get around it.
 - For a sign-in or install problem, run `gemini_status` and tell the user exactly what it says.
 - `ask_gemini` is for a second opinion or a question; send it one clear task with all the context it needs.

@@ -8,26 +8,32 @@ import { z } from "zod";
 import * as agy from "./agy.js";
 import { ai, apiErrorText, imageBlock, parse, save, type Parsed } from "./api.js";
 import { config } from "./config.js";
-import { getThread, setThread } from "./threads.js";
-import { BridgeError, checkFiles, freePath, sleep, slug, stamp } from "./util.js";
+import { chosenEngine, ENGINE_CHOICES, ENGINE_NAME, ENGINE_TEXT, setDefaultEngine, type Engine, type EngineChoice } from "./settings.js";
+import { getThread, setThread, type Thread } from "./threads.js";
+import { BridgeError, checkFiles, freePath, ImageLimitError, QuotaError, sleep, slug, stamp, UnavailableError } from "./util.js";
+import * as web from "./web.js";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 
 if (process.argv[2] === "setup") {
   const { runSetup } = await import("./setup.js");
   process.exit(await runSetup());
 }
+if (process.argv[2] === "web-login") process.exit(await web.runLogin());
 
 const server = new McpServer(
   { name: "claude-gemini-bridge", version: VERSION },
   {
     instructions: [
-      "Bridge to Google Gemini, running on the user's own Google AI plan through Google's Antigravity CLI (agy).",
+      "Bridge to Google Gemini on the user's own Google AI plan. There are two ways to run it, and the user chooses:",
+      "  agy = Google's Antigravity CLI (official, no account risk); web = the Gemini website in a browser on the user's",
+      "  spare account (more images a day, Gemini 4 Neon; against Google's terms); both = whichever has room.",
+      "  If the user names one ('use the website', 'use agy'), pass engine on that call; to change their default, use gemini_settings.",
       "- Any picture (UI/UX mockups, app or web screens, logos, icons, illustrations, photos, edits to an image) -> gemini_image.",
       "  Write a precise visual brief (layout, components, colors, exact text, style, aspect ratio). Look at the returned image;",
       "  if it misses the brief, call again with the same thread and describe only the change.",
       "- 'Ask Gemini', a second opinion, or a question about local files -> ask_gemini. Give it all the context; it cannot see this chat.",
-      "- Quota, sign-in or install problems -> gemini_status.",
+      "- Quota, sign-in or install problems, or which engines are ready -> gemini_status.",
       config.apiKey ? "- Video clips -> gemini_video (then gemini_job). Voice-over -> gemini_speech. These use the user's paid API key." : "",
       "Always tell the user the saved file path. Send Gemini one clear task per call.",
     ]
@@ -81,6 +87,119 @@ const imageLimitText = (until: Date) =>
   "This limit is separate from the percentages agy usage shows. Text questions (ask_gemini) still work. " +
   "Tell the user, and offer to run the image then; don't retry before that.";
 
+const engineParam = z
+  .enum(ENGINE_CHOICES)
+  .optional()
+  .describe(
+    "Which of the two ways to use. agy: Google's Antigravity CLI (official, no account risk). web: the Gemini website in a " +
+      "browser on the user's spare account (more images a day, Gemini 4 Neon; against Google's terms). both: whichever has " +
+      "room, switching when one runs out. Leave it out to use the user's default; pass it when the user names one for this request.",
+  );
+
+/** Set up enough to try: agy found, or the website signed in. */
+const isSetUp = (e: Engine) => (e === "web" ? web.ready() : !!agy.findAgy());
+
+/** The user's default: what they chose, else whatever is set up (both when both are). */
+function defaultEngine(): { choice: EngineChoice; chosen: boolean } {
+  const chosen = chosenEngine();
+  if (chosen) return { choice: chosen, chosen: true };
+  const a = isSetUp("agy");
+  const w = isSetUp("web");
+  return { choice: a && w ? "both" : w ? "web" : "agy", chosen: false };
+}
+
+/** Engines to try, in order. A thread starts on the engine it is on. */
+function plan(arg: EngineChoice | undefined, prev: Thread | undefined): Engine[] {
+  const choice = arg ?? defaultEngine().choice;
+  if (choice === "web" && !web.ready()) throw new UnavailableError(`${web.statusLines()[0]}\nThe website way isn't set up yet; use agy, or set it up first.`);
+  if (choice !== "both") return [choice];
+  const order: Engine[] = prev?.engine === "web" ? ["web", "agy"] : ["agy", "web"];
+  const usable = order.filter(isSetUp);
+  return usable.length ? usable : ["agy"]; // nothing set up: agy's error explains how to install
+}
+
+/** Errors that mean "this engine can't take it now", so `both` moves to the other one. */
+const ranOut = (e: unknown) => e instanceof ImageLimitError || e instanceof QuotaError || e instanceof UnavailableError;
+
+function whyNot(e: unknown) {
+  if (e instanceof ImageLimitError) return `its image limit is used up until ${agy.when(e.until)}`;
+  if (e instanceof QuotaError) return "its quota is used up";
+  return "it isn't available right now";
+}
+
+/** Run on the first engine in `engines`; when it can't take the request, move on to the next. */
+async function onEngines<T>(engines: Engine[], fn: (e: Engine) => Promise<T>): Promise<{ r: T; note: string }> {
+  let firstError: unknown;
+  for (let i = 0; i < engines.length; i++) {
+    try {
+      const r = await fn(engines[i]);
+      const who = ENGINE_NAME[engines[0]];
+      return { r, note: i ? `${who[0].toUpperCase()}${who.slice(1)} couldn't take this (${whyNot(firstError)}), so ${ENGINE_NAME[engines[i]]} did.` : "" };
+    } catch (e) {
+      if (i === 0) firstError = e;
+      if (i === engines.length - 1 || !ranOut(e)) throw e;
+    }
+  }
+  throw new BridgeError("No engine to run on.");
+}
+
+type ImageArgs = { prompt: string; aspect_ratio?: string; thread?: string };
+type Drawn = { images: string[]; conversation: string; seconds: number; engine: Engine; label: string };
+
+/** Draw with agy. `prev` is a thread on agy to continue; `carried` is the last image of a thread from the other engine. */
+async function drawWithAgy(a: ImageArgs, files: string[], prev: Thread | undefined, carried: boolean): Promise<Drawn> {
+  const blocked = agy.imageLimitUntil();
+  if (blocked) throw new ImageLimitError(imageLimitText(blocked), blocked);
+  const r = await agy.task({
+    what: "Image generation",
+    files,
+    conversation: prev?.conversation,
+    timeoutSec: config.agy.imageTimeout,
+    prompt: (names) => {
+      const list = names.join(", ");
+      const lines = prev
+        ? ["Task: edit the image you generated last in this conversation, using your image generator.", `Change: ${a.prompt}`]
+        : carried
+          ? [`Task: edit the first image in the current folder (${names[0]}) with your image generator.`, `Change: ${a.prompt}`]
+          : names.length
+            ? [`Task: create an image with your image generator from the input image(s) in the current folder: ${list}.`, `Brief: ${a.prompt}`]
+            : ["Task: generate one image with your image generator.", `Brief: ${a.prompt}`];
+      if (prev && names.length) lines.push(`Also use these images from the current folder: ${list}.`);
+      if (carried && names.length > 1) lines.push(`Also use these images from the current folder: ${names.slice(1).join(", ")}.`);
+      if (a.aspect_ratio) lines.push(`Aspect ratio: ${a.aspect_ratio}.`);
+      lines.push(
+        "Ask your image generator for exactly one image, and tell it not to regenerate, retake or make variations: " +
+          "image quota is limited and the result is reviewed elsewhere.",
+        RULES,
+        "When the image is saved, reply with only its absolute file path.",
+      );
+      return lines.join("\n");
+    },
+  });
+  if (!r.images.length) {
+    const until = agy.noteImageLimit(r.text);
+    if (until) throw new ImageLimitError(imageLimitText(until), until);
+    throw new BridgeError(`Gemini did not return an image.${r.text ? `\nGemini said: ${r.text}` : ""}`);
+  }
+  agy.clearImageLimit();
+  return { images: r.images, conversation: r.conversationId, seconds: r.seconds, engine: "agy", label: "agy" };
+}
+
+/** Draw on the Gemini website, written the way a person would type it. */
+async function drawWithWeb(a: ImageArgs, files: string[], prev: Thread | undefined, carried: boolean): Promise<Drawn> {
+  const ratio = a.aspect_ratio ? ` Aspect ratio ${a.aspect_ratio}.` : "";
+  const prompt = prev
+    ? `Edit the image you just made: ${a.prompt}${ratio}`
+    : carried
+      ? `Edit the ${files.length > 1 ? "first " : ""}attached image: ${a.prompt}${ratio}`
+      : files.length
+        ? `Create an image using the attached image${files.length > 1 ? "s" : ""}: ${a.prompt}${ratio}`
+        : `Generate an image: ${a.prompt}${ratio}`;
+  const r = await web.generate({ prompt: `${prompt}\nMake exactly one image.`, files, chatUrl: prev?.conversation });
+  if (!r.images.length) throw new BridgeError(`Gemini (website) did not return an image.${r.text ? `\nGemini said: ${r.text}` : ""}`);
+  return { images: r.images, conversation: r.chatUrl, seconds: r.seconds, engine: "web", label: `Gemini website (${r.browser})` };
+}
+
 // ---------------- gemini_image ----------------
 
 server.registerTool(
@@ -92,8 +211,9 @@ server.registerTool(
       "app and web screens, landing pages, logos, icons, illustrations, posters, product shots, and edits to existing images " +
       "(pass input_images). Write a detailed visual brief: layout, components, colors, exact text to render, style. The image " +
       "is saved to disk and returned so you can check it. To refine, call again with the same thread and describe only the change. " +
-      "Takes about 30-60 seconds. Image quota is small (a Google AI Pro trial allows about 13 per 5 hours): make one image per " +
-      "idea, and ask the user before generating several directions or variations.",
+      "Takes about 30-60 seconds. Two ways to run it (see engine): agy allows about 13 images per 5 hours on a Pro trial; the " +
+      "website about 40 a day, slower because it waits between images. Make one image per idea, and ask the user before " +
+      "generating several directions or variations. The result says which engine made it.",
     inputSchema: {
       prompt: z.string().describe("Detailed visual brief for a new image, or (with a thread or input_images) the change to make."),
       input_images: z.array(z.string()).optional().describe("Absolute paths of images to edit, combine, or use as reference."),
@@ -101,45 +221,23 @@ server.registerTool(
       thread: z.string().optional().describe("Name for an editing session. Reuse it to edit the image from the previous call."),
       save_dir: z.string().optional().describe(`Folder to save into; default ${config.outDir}.`),
       filename: z.string().optional().describe("File name without extension."),
+      engine: engineParam,
     },
   },
   safe(async (a) => {
     const files = checkFiles(a.input_images);
-    const blocked = agy.imageLimitUntil();
-    if (blocked) throw new BridgeError(imageLimitText(blocked));
     const prev = getThread(a.thread);
-    const r = await agy.task({
-      what: "Image generation",
-      files,
-      conversation: prev?.conversation,
-      timeoutSec: config.agy.imageTimeout,
-      prompt: (names) => {
-        const list = names.join(", ");
-        const lines = prev
-          ? ["Task: edit the image you generated last in this conversation, using your image generator.", `Change: ${a.prompt}`]
-          : names.length
-            ? [`Task: create an image with your image generator from the input image(s) in the current folder: ${list}.`, `Brief: ${a.prompt}`]
-            : ["Task: generate one image with your image generator.", `Brief: ${a.prompt}`];
-        if (prev && names.length) lines.push(`Also use these images from the current folder: ${list}.`);
-        if (a.aspect_ratio) lines.push(`Aspect ratio: ${a.aspect_ratio}.`);
-        lines.push(
-          "Ask your image generator for exactly one image, and tell it not to regenerate, retake or make variations: " +
-            "image quota is limited and the result is reviewed elsewhere.",
-          RULES,
-          "When the image is saved, reply with only its absolute file path.",
-        );
-        return lines.join("\n");
-      },
-    });
-    if (!r.images.length) {
-      const until = agy.noteImageLimit(r.text);
-      if (until) throw new BridgeError(imageLimitText(until));
-      throw new BridgeError(`Gemini did not return an image.${r.text ? `\nGemini said: ${r.text}` : ""}`);
-    }
-    agy.clearImageLimit();
+    // A thread continues on its own engine; on the other engine its last image is sent along to edit.
+    const on = (e: Engine) => (prev && (prev.engine ?? "agy") === e ? prev : undefined);
+    const carry = (e: Engine) => (prev && !on(e) && prev.lastFile && fs.existsSync(prev.lastFile) ? [prev.lastFile] : []);
+    const draw = (e: Engine) =>
+      e === "web" ? drawWithWeb(a, [...carry(e), ...files], on(e), carry(e).length > 0) : drawWithAgy(a, [...carry(e), ...files], on(e), carry(e).length > 0);
+
+    const { r, note } = await onEngines(plan(a.engine, prev), draw);
     const out = deliverImages(r.images, { dir: a.save_dir, name: a.filename, hint: a.prompt });
-    setThread(a.thread, r.conversationId, out.saved.at(-1));
-    out.lines.push("", `[gemini via agy | ${r.seconds}s${a.thread ? ` | thread: ${a.thread}` : ""}]`);
+    setThread(a.thread, r.conversation, out.saved.at(-1), r.engine);
+    if (note) out.lines.push("", note);
+    out.lines.push("", `[gemini via ${r.label} | ${r.seconds}s${a.thread ? ` | thread: ${a.thread}` : ""}]`);
     return { content: [{ type: "text", text: out.lines.join("\n") }, ...out.blocks] };
   }),
 );
@@ -153,40 +251,88 @@ server.registerTool(
     description:
       "Give Gemini one task or question and get its answer back: a second opinion, a review, brainstorming, an up-to-date " +
       "answer (Gemini can search the web), or analysis of local files (images, PDFs, docs, code). Include all the context it " +
-      "needs; it cannot see this conversation. Use thread to continue an earlier exchange.",
+      "needs; it cannot see this conversation. Use thread to continue an earlier exchange. Two ways to run it (see engine); " +
+      "on the website, quality best is Gemini 4 Neon (Deeper analysis), which agy doesn't have.",
     inputSchema: {
       prompt: z.string().describe("The task or question, with all the context Gemini needs."),
       files: z.array(z.string()).optional().describe("Absolute paths of local files for Gemini to read."),
       thread: z.string().optional().describe("Conversation name; reuse it to continue where the last call left off."),
-      quality: z.enum(["fast", "best"]).optional().describe("fast (default) or best for hard reasoning; best uses more of the user's quota."),
+      quality: z
+        .enum(["fast", "best"])
+        .optional()
+        .describe("fast (default) or best for hard reasoning. agy: Hydrogen low or high. Website: 4 Hydrogen or 4 Neon. best uses more quota."),
+      engine: engineParam,
     },
   },
   safe(async (a) => {
     const files = checkFiles(a.files);
     const prev = getThread(a.thread);
-    const r = await agy.task({
-      what: "Gemini",
-      files,
-      conversation: prev?.conversation,
-      model: a.quality === "best" ? config.agy.bestModel : config.agy.model,
-      timeoutSec: config.agy.textTimeout,
-      prompt: (names) =>
-        [
-          a.prompt,
-          names.length ? `\nFiles for this task, in the current folder: ${names.join(", ")}.` : "",
-          "\nAnswer directly in your reply. Do not create or edit files and do not run terminal commands.",
-        ].join("\n"),
-    });
-    setThread(a.thread, r.conversationId);
+    const on = (e: Engine) => (prev && (prev.engine ?? "agy") === e ? prev : undefined);
+    const viaAgy = async () => {
+      const r = await agy.task({
+        what: "Gemini",
+        files,
+        conversation: on("agy")?.conversation,
+        model: a.quality === "best" ? config.agy.bestModel : config.agy.model,
+        timeoutSec: config.agy.textTimeout,
+        prompt: (names) =>
+          [
+            a.prompt,
+            names.length ? `\nFiles for this task, in the current folder: ${names.join(", ")}.` : "",
+            "\nAnswer directly in your reply. Do not create or edit files and do not run terminal commands.",
+          ].join("\n"),
+      });
+      return { text: r.text, images: r.images, seconds: r.seconds, conversation: r.conversationId, engine: "agy" as Engine, label: `agy (${a.quality === "best" ? config.agy.bestModel : config.agy.model})` };
+    };
+    const viaWeb = async () => {
+      const r = await web.ask({ prompt: a.prompt, files, chatUrl: on("web")?.conversation, quality: a.quality });
+      return { text: r.text, images: r.images, seconds: r.seconds, conversation: r.chatUrl, engine: "web" as Engine, label: `Gemini website (${a.quality === "best" ? "4 Neon" : "4 Hydrogen"}, ${r.browser})` };
+    };
+
+    const engines = plan(a.engine, prev);
+    const res = await onEngines(engines, (e) => (e === "web" ? viaWeb() : viaAgy()));
+    const r = res.r;
+    let note = res.note;
+    if (!note && prev && (prev.engine ?? "agy") !== r.engine) note = `(Thread "${a.thread}" was on the other engine; this started a new conversation.)`;
+    setThread(a.thread, r.conversation, undefined, r.engine);
     const parts: string[] = [r.text || "(Gemini returned no text)"];
+    if (note) parts.push("", note);
     const content: Result["content"] = [];
     if (r.images.length) {
       const out = deliverImages(r.images, { hint: a.prompt });
       parts.push("", ...out.lines);
       content.push(...out.blocks);
     }
-    parts.push("", `[gemini via agy | ${r.seconds}s${a.thread ? ` | thread: ${a.thread}` : ""}]`);
+    parts.push("", `[gemini via ${r.label} | ${r.seconds}s${a.thread ? ` | thread: ${a.thread}` : ""}]`);
     return { content: [{ type: "text", text: parts.join("\n") }, ...content] };
+  }),
+);
+
+// ---------------- gemini_settings ----------------
+
+server.registerTool(
+  "gemini_settings",
+  {
+    title: "Gemini bridge settings",
+    description:
+      "Show or change which way the bridge runs by default, for images and questions: agy (Google's Antigravity CLI), web " +
+      "(the Gemini website), or both (whichever has room). Use when the user says which one they want from now on. " +
+      "Call with no arguments to show the current choice.",
+    inputSchema: { default_engine: z.enum(ENGINE_CHOICES).optional().describe("New default engine.") },
+  },
+  safe(async (a) => {
+    const lines: string[] = [];
+    if (a.default_engine) {
+      if (a.default_engine !== "agy" && !web.ready()) lines.push(`Note: ${web.statusLines()[0]}.`);
+      if (a.default_engine !== "web" && !agy.findAgy()) lines.push("Note: agy is not installed yet.");
+      setDefaultEngine(a.default_engine);
+      lines.push(`Default set to ${ENGINE_TEXT[a.default_engine]}.`);
+    } else {
+      const d = defaultEngine();
+      lines.push(`Default: ${ENGINE_TEXT[d.choice]}${d.chosen ? "" : " (not chosen yet, so it follows what is set up)"}.`);
+    }
+    lines.push("", "Choices:", ...ENGINE_CHOICES.map((c) => `- ${ENGINE_TEXT[c]}`), "", "Any single request can still name the one to use.");
+    return text(lines.join("\n"));
   }),
 );
 
@@ -196,17 +342,33 @@ server.registerTool(
   "gemini_status",
   {
     title: "Gemini bridge status",
-    description: "Check that Antigravity CLI (agy) is installed and signed in, how much Gemini quota is left and when it refreshes, and where files are saved.",
+    description:
+      "Show both ways of running the bridge (agy and the Gemini website): whether each is set up and signed in, quota left and when it " +
+      "refreshes, today's website use, the default engine, and where files are saved.",
     inputSchema: {},
   },
   safe(async () => {
-    const lines: string[] = [];
+    const d = defaultEngine();
+    const lines: string[] = [
+      `Default: ${ENGINE_TEXT[d.choice]}${d.chosen ? "" : " (not chosen yet, so it follows what is set up)"}; change it with gemini_settings.`,
+      "",
+      "== Way 1: agy (Google's Antigravity CLI) ==",
+    ];
     const bin = agy.findAgy();
-    if (!bin) return text(`agy: NOT FOUND\n${agy.INSTALL_HELP}`);
+    if (!bin) lines.push(`agy: not installed. To use this way:\n${agy.INSTALL_HELP}`);
+    else await agyStatus(lines, bin);
+    lines.push("", "== Way 2: the Gemini website (gemini.google.com in a browser) ==", ...web.statusLines());
+    lines.push("", `Output folder: ${config.outDir}`, `Pro mode (API key: video, speech): ${config.apiKey ? "on" : "off"}`);
+    return text(lines.join("\n"));
+  }),
+);
+
+async function agyStatus(lines: string[], bin: string) {
+  {
     lines.push(`agy: ${bin} (${await agy.version().catch(() => "version unknown")})`);
     try {
       const quota = await agy.usage();
-      lines.push("Signed in: yes", "", "Quota (agy, separate from the Gemini app):", agy.formatUsage(quota));
+      lines.push("Signed in: yes", "", "Quota:", agy.formatUsage(quota));
       // The 5-hour window started 5 hours before it resets; images have their own cap within it.
       const fiveHour = quota.flatMap((g) => g.buckets).find((b) => b.window === "5h");
       const reset = fiveHour ? new Date(fiveHour.reset) : undefined;
@@ -224,10 +386,8 @@ server.registerTool(
     } catch (e) {
       lines.push(`Signed in / quota: ${e instanceof Error ? e.message : String(e)}`);
     }
-    lines.push("", `Output folder: ${config.outDir}`, `Pro mode (API key: video, speech): ${config.apiKey ? "on" : "off"}`);
-    return text(lines.join("\n"));
-  }),
-);
+  }
+}
 
 // ---------------- pro mode: video, speech, API models ----------------
 
@@ -362,6 +522,9 @@ if (config.apiKey) {
     }, apiErrorText),
   );
 }
+
+// When Claude Code goes away, close the website browser properly so its sign-in is saved.
+process.stdin.on("end", () => void web.close().finally(() => process.exit(0)));
 
 await server.connect(new StdioServerTransport());
 console.error(`claude-gemini-bridge ${VERSION} ready (agy: ${agy.findAgy() ?? "NOT FOUND"}, pro mode: ${config.apiKey ? "on" : "off"}, output: ${config.outDir})`);
