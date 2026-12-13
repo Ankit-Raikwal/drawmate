@@ -28,8 +28,10 @@ It also installs a `gemini-design` skill that teaches Claude the brief → draw 
 
 ## Setup
 
-1. Build the bridge:
+1. Get and build the bridge:
    ```
+   git clone https://github.com/ankit-raikwal/claude-gemini-bridge.git
+   cd claude-gemini-bridge
    npm install && npm run build
    ```
 2. Set up one or both ways:
