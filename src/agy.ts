@@ -12,7 +12,7 @@ import { BridgeError, killTree, QuotaError, UnavailableError } from "./util.js";
 const IS_WIN = process.platform === "win32";
 const EXE = IS_WIN ? "agy.exe" : "agy";
 
-export const DATA_DIR = process.env.AGY_DATA_DIR || path.join(os.homedir(), ".gemini", "antigravity-cli");
+export const dataDir = () => process.env.AGY_DATA_DIR || path.join(os.homedir(), ".gemini", "antigravity-cli");
 const WORK_DIR = path.join(os.tmpdir(), "claude-gemini-bridge", "work");
 const IMAGE_EXT = /\.(png|jpe?g|webp)$/i;
 
@@ -111,7 +111,7 @@ type AgyJson = {
   command?: { name: string; data: any };
 };
 
-function lastJson(stdout: string): AgyJson | undefined {
+export function lastJson(stdout: string): AgyJson | undefined {
   const lines = stdout.split(/\r?\n/).filter((l) => l.trim().startsWith("{"));
   for (let i = lines.length - 1; i >= 0; i--) {
     try {
@@ -123,7 +123,7 @@ function lastJson(stdout: string): AgyJson | undefined {
   return undefined;
 }
 
-function agyError(stderr: string): { status?: string; reason?: string; short_error?: string } {
+export function agyError(stderr: string): { status?: string; reason?: string; short_error?: string } {
   const m = stderr.match(/AGY_ERROR:\s*(\{.*\})/);
   if (!m) return {};
   try {
@@ -155,7 +155,7 @@ export function formatUsage(groups: Awaited<ReturnType<typeof usage>>) {
 
 // ---------------- errors ----------------
 
-function classify(raw: Raw, j: AgyJson | undefined, what: string): BridgeError {
+export function classify(raw: Raw, j: AgyJson | undefined, what: string): BridgeError {
   const e = agyError(raw.stderr);
   const msg = j?.error || e.short_error || raw.stderr.trim().split(/\r?\n/).pop() || `exit code ${raw.code}`;
   const blob = `${e.status ?? ""} ${e.reason ?? ""} ${msg}`;
@@ -174,21 +174,22 @@ function classify(raw: Raw, j: AgyJson | undefined, what: string): BridgeError {
 // it ran out after 13 images while usage still read 92%). agy reports it only in the agent's reply text, with
 // the time until reset. We remember that reset time so later calls fail fast instead of burning quota.
 
-const STATE_FILE = path.join(os.homedir(), ".claude-gemini-bridge", "state.json");
+const stateFile = () => path.join(os.homedir(), ".claude-gemini-bridge", "state.json");
 
 type State = { imageLimitUntil?: string };
 
 function readState(): State {
   try {
-    return JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+    return JSON.parse(fs.readFileSync(stateFile(), "utf8"));
   } catch {
     return {};
   }
 }
 
 function writeState(s: State) {
-  fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
-  fs.writeFileSync(STATE_FILE, JSON.stringify(s, null, 2));
+  const file = stateFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(s, null, 2));
 }
 
 /** When the image limit is known to be used up, the time it resets; otherwise undefined. */
@@ -218,7 +219,7 @@ export function clearImageLimit() {
 
 /** Images agy generated since `since` (from its own conversation logs), across every session on this machine. */
 export function imagesSince(since: Date): number {
-  const brain = path.join(DATA_DIR, "brain");
+  const brain = path.join(dataDir(), "brain");
   if (!fs.existsSync(brain)) return 0;
   let count = 0;
   for (const d of fs.readdirSync(brain, { withFileTypes: true })) {
@@ -274,7 +275,7 @@ function collectImages(conversationId: string, response: string, since: number):
   const printed = [...response.matchAll(/([A-Za-z]:\\[^\r\n"'`*<>|]+?\.(?:png|jpe?g|webp)|\/[^\r\n"'`*<>|]+?\.(?:png|jpe?g|webp))/gi)].map((m) => m[1]);
   const all = [
     ...printed.filter((p) => fs.existsSync(p) && fs.statSync(p).mtimeMs >= since - 2000),
-    ...newImages(path.join(DATA_DIR, "brain", conversationId), since),
+    ...newImages(path.join(dataDir(), "brain", conversationId), since),
     ...newImages(WORK_DIR, since),
   ].map((p) => path.resolve(p));
   return [...new Set(all)].sort((a, b) => fs.statSync(a).mtimeMs - fs.statSync(b).mtimeMs);

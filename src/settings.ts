@@ -11,11 +11,11 @@ export const ENGINE_CHOICES = ["agy", "web", "both"] as const;
 
 type Settings = { defaultEngine?: string };
 
-const FILE = path.join(os.homedir(), ".claude-gemini-bridge", "settings.json");
+const settingsFile = () => path.join(os.homedir(), ".claude-gemini-bridge", "settings.json");
 
 function read(): Settings {
   try {
-    return JSON.parse(fs.readFileSync(FILE, "utf8"));
+    return JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
   } catch {
     return {};
   }
@@ -32,8 +32,9 @@ export function chosenEngine(): EngineChoice | undefined {
 }
 
 export function setDefaultEngine(e: EngineChoice) {
-  fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify({ ...read(), defaultEngine: e }, null, 2));
+  const file = settingsFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ ...read(), defaultEngine: e }, null, 2));
 }
 
 export const ENGINE_NAME: Record<Engine, string> = { agy: "agy", web: "the Gemini website" };

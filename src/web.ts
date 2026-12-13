@@ -16,10 +16,10 @@ import { config } from "./config.js";
 import { BridgeError, ImageLimitError, killTree, QuotaError, sleep, UnavailableError } from "./util.js";
 
 const IS_WIN = process.platform === "win32";
-const HOME = config.web.home;
-const PROFILE = path.join(HOME, "profile");
-const STATE_FILE = path.join(HOME, "state.json");
-const READY_FILE = path.join(HOME, "signed-in.json");
+const homeDir = () => config.web.home;
+const profileDir = () => path.join(homeDir(), "profile");
+const stateFile = () => path.join(homeDir(), "state.json");
+const readyFile = () => path.join(homeDir(), "signed-in.json");
 const TMP = path.join(os.tmpdir(), "claude-gemini-bridge", "web");
 
 const LOGIN_CMD = "claude-gemini-bridge web-login";
@@ -202,8 +202,9 @@ function requireBrowser() {
 
 /** Keep the browser from staying alive in the background after its window closes (Chrome/Edge "background apps"). */
 function prepareProfile() {
-  fs.mkdirSync(PROFILE, { recursive: true });
-  const file = path.join(PROFILE, "Local State");
+  const profile = profileDir();
+  fs.mkdirSync(profile, { recursive: true });
+  const file = path.join(profile, "Local State");
   let j: any = {};
   try {
     j = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -217,7 +218,7 @@ function prepareProfile() {
 
 function browserArgs(opts: { debug: boolean; visible: boolean; url: string }) {
   // msImplicitSignin: stop Edge signing the profile in to the Windows Microsoft account (Chrome ignores it).
-  const a = [`--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check", "--lang=en-US", "--disable-features=Translate,msImplicitSignin", "--window-size=1366,900"];
+  const a = [`--user-data-dir=${profileDir()}`, "--no-first-run", "--no-default-browser-check", "--lang=en-US", "--disable-features=Translate,msImplicitSignin", "--window-size=1366,900"];
   if (opts.debug) {
     // Port 0: the browser picks a free port and writes it to DevToolsActivePort in the profile.
     a.push("--remote-debugging-port=0", "--disable-blink-features=AutomationControlled");
@@ -234,7 +235,7 @@ let idleTimer: NodeJS.Timeout | undefined;
 
 function activePort(): number | undefined {
   try {
-    return Number(fs.readFileSync(path.join(PROFILE, "DevToolsActivePort"), "utf8").split(/\r?\n/)[0]) || undefined;
+    return Number(fs.readFileSync(path.join(profileDir(), "DevToolsActivePort"), "utf8").split(/\r?\n/)[0]) || undefined;
   } catch {
     return undefined;
   }
@@ -274,7 +275,7 @@ async function ensureSession(): Promise<Session> {
     const b = await tryConnect(old);
     if (b) return attach(b, br.name);
   }
-  fs.rmSync(path.join(PROFILE, "DevToolsActivePort"), { force: true });
+  fs.rmSync(path.join(profileDir(), "DevToolsActivePort"), { force: true });
   prepareProfile();
   const proc = spawn(br.path, browserArgs({ debug: true, visible: config.web.show, url: "about:blank" }), { stdio: "ignore" });
   proc.unref();
@@ -336,15 +337,15 @@ export type Kind = "image" | "text";
 
 function readState(): WebState {
   try {
-    return JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+    return JSON.parse(fs.readFileSync(stateFile(), "utf8"));
   } catch {
     return {};
   }
 }
 
 function writeState(s: WebState) {
-  fs.mkdirSync(HOME, { recursive: true });
-  fs.writeFileSync(STATE_FILE, JSON.stringify(s, null, 2));
+  fs.mkdirSync(homeDir(), { recursive: true });
+  fs.writeFileSync(stateFile(), JSON.stringify(s, null, 2));
 }
 
 const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, local time
@@ -388,7 +389,7 @@ async function pace(kind: Kind) {
   if (wait > 0) await sleep(wait);
 }
 
-function recordSend(kind: Kind) {
+export function recordSend(kind: Kind) {
   const s = readState();
   const d = today();
   const fresh = s.day !== d;
@@ -405,27 +406,27 @@ const LIMIT_TEXT =
   /(reached|hit|used up) (your|the|today's|my) [\w\s-]*limit|limit (for|on) [\w\s-]*images?|(can't|cannot|can not) (create|generate|make) (any )?more images|come back (later|tomorrow)|try again (later|tomorrow)/i;
 
 /** If Gemini's reply says the image limit is used up, remember until when and return it. */
-function noteLimit(reply: string): Date | undefined {
+export function noteLimit(reply: string): Date | undefined {
   if (!LIMIT_TEXT.test(reply)) return undefined;
   const until = /tomorrow/i.test(reply) ? nextMidnight() : new Date(Date.now() + 60 * 60_000);
   writeState({ ...readState(), limitUntil: until.toISOString(), limitText: reply.slice(0, 300) });
   return until;
 }
 
-function clearLimit() {
+export function clearLimit() {
   const s = readState();
   if (s.limitUntil) writeState({ ...s, limitUntil: undefined, limitText: undefined });
 }
 
 // ---------------- page steps ----------------
 
-function withEnglish(url: string) {
+export function withEnglish(url: string) {
   const u = new URL(url);
   if (!u.searchParams.has("hl")) u.searchParams.set("hl", "en");
   return u.toString();
 }
 
-function samePage(a: string, b: string) {
+export function samePage(a: string, b: string) {
   const strip = (u: string) => u.replace(/[?#].*$/, "").replace(/\/$/, "");
   return strip(a) === strip(b);
 }
@@ -471,11 +472,11 @@ function noteAccount(account: string | undefined) {
   if (!account || signedInAs() === account) return;
   let j: any = {};
   try {
-    j = JSON.parse(fs.readFileSync(READY_FILE, "utf8"));
+    j = JSON.parse(fs.readFileSync(readyFile(), "utf8"));
   } catch {
     // written below
   }
-  fs.writeFileSync(READY_FILE, JSON.stringify({ ...j, account }, null, 2));
+  fs.writeFileSync(readyFile(), JSON.stringify({ ...j, account }, null, 2));
 }
 
 async function upload(page: Page, files: string[]) {
@@ -661,12 +662,12 @@ async function download(page: Page, last: Locator, srcs: string[], dir: string):
 
 /** Set up (signed in once) and not turned off. */
 export function ready(): boolean {
-  return config.web.enabled && fs.existsSync(READY_FILE) && !!findBrowser();
+  return config.web.enabled && fs.existsSync(readyFile()) && !!findBrowser();
 }
 
 export function signedInAs(): string | undefined {
   try {
-    return JSON.parse(fs.readFileSync(READY_FILE, "utf8")).account || undefined;
+    return JSON.parse(fs.readFileSync(readyFile(), "utf8")).account || undefined;
   } catch {
     return undefined;
   }
@@ -746,7 +747,7 @@ function run(opts: { prompt: string; files?: string[]; chatUrl?: string; kind: K
 export function statusLines(): string[] {
   if (!config.web.enabled) return ["Website: turned off (GEMINI_BRIDGE_WEB=0)"];
   const br = findBrowser();
-  if (!fs.existsSync(READY_FILE)) return [`Website: not set up (run ${LOGIN_CMD} to sign in a spare Google account)${br ? "" : "; no Chrome or Edge found"}`];
+  if (!fs.existsSync(readyFile())) return [`Website: not set up (run ${LOGIN_CMD} to sign in a spare Google account)${br ? "" : "; no Chrome or Edge found"}`];
   const blocked = limitUntil();
   return [
     `Website: ready, ${br?.name ?? "NO BROWSER FOUND"}, signed in as ${signedInAs() ?? "unknown"}`,
@@ -784,7 +785,7 @@ export async function runLogin(): Promise<number> {
       "  Google's terms don't allow automating the Gemini website, so the account could be restricted. Use a",
       "  SPARE Google account that has your Google AI plan (a family-shared member works), never your main one.",
       "",
-      `  Opening ${br.name} with the bridge's own profile (${PROFILE}).`,
+      `  Opening ${br.name} with the bridge's own profile (${profileDir()}).`,
       "  1. Sign in with the spare account.",
       "  2. Wait until the Gemini chat page loads.",
       "  3. Close the browser window.",
@@ -806,7 +807,7 @@ export async function runLogin(): Promise<number> {
     const s = await ensureSession();
     await openChat(s.page, config.web.url);
     const account = await accountLabel(s.page);
-    fs.writeFileSync(READY_FILE, JSON.stringify({ at: new Date().toISOString(), account: account ?? "" }, null, 2));
+    fs.writeFileSync(readyFile(), JSON.stringify({ at: new Date().toISOString(), account: account ?? "" }, null, 2));
     console.log(`  ✓ Signed in${account ? ` (${account})` : ""}. The website way is ready to use.\n`);
     return 0;
   } catch (e) {

@@ -8,9 +8,10 @@ import { z } from "zod";
 import * as agy from "./agy.js";
 import { ai, apiErrorText, imageBlock, parse, save, type Parsed } from "./api.js";
 import { config } from "./config.js";
-import { chosenEngine, ENGINE_CHOICES, ENGINE_NAME, ENGINE_TEXT, setDefaultEngine, type Engine, type EngineChoice } from "./settings.js";
+import { defaultEngine as resolveDefaultEngine, onEngines as runOnEngines, planEngines, type EngineEnv } from "./routing.js";
+import { chosenEngine, ENGINE_CHOICES, ENGINE_TEXT, setDefaultEngine, type Engine, type EngineChoice } from "./settings.js";
 import { getThread, setThread, type Thread } from "./threads.js";
-import { BridgeError, checkFiles, freePath, ImageLimitError, QuotaError, sleep, slug, stamp, UnavailableError } from "./util.js";
+import { BridgeError, checkFiles, freePath, ImageLimitError, sleep, slug, stamp } from "./util.js";
 import * as web from "./web.js";
 
 const VERSION = "0.3.0";
@@ -98,50 +99,16 @@ const engineParam = z
 
 /** Set up enough to try: agy found, or the website signed in. */
 const isSetUp = (e: Engine) => (e === "web" ? web.ready() : !!agy.findAgy());
+const engineEnv = (): EngineEnv => ({ chosen: chosenEngine(), isSetUp, webStatusLine: () => web.statusLines()[0] });
 
 /** The user's default: what they chose, else whatever is set up (both when both are). */
-function defaultEngine(): { choice: EngineChoice; chosen: boolean } {
-  const chosen = chosenEngine();
-  if (chosen) return { choice: chosen, chosen: true };
-  const a = isSetUp("agy");
-  const w = isSetUp("web");
-  return { choice: a && w ? "both" : w ? "web" : "agy", chosen: false };
-}
+const defaultEngine = () => resolveDefaultEngine(engineEnv());
 
 /** Engines to try, in order. A thread starts on the engine it is on. */
-function plan(arg: EngineChoice | undefined, prev: Thread | undefined): Engine[] {
-  const choice = arg ?? defaultEngine().choice;
-  if (choice === "web" && !web.ready()) throw new UnavailableError(`${web.statusLines()[0]}\nThe website way isn't set up yet; use agy, or set it up first.`);
-  if (choice !== "both") return [choice];
-  const order: Engine[] = prev?.engine === "web" ? ["web", "agy"] : ["agy", "web"];
-  const usable = order.filter(isSetUp);
-  return usable.length ? usable : ["agy"]; // nothing set up: agy's error explains how to install
-}
-
-/** Errors that mean "this engine can't take it now", so `both` moves to the other one. */
-const ranOut = (e: unknown) => e instanceof ImageLimitError || e instanceof QuotaError || e instanceof UnavailableError;
-
-function whyNot(e: unknown) {
-  if (e instanceof ImageLimitError) return `its image limit is used up until ${agy.when(e.until)}`;
-  if (e instanceof QuotaError) return "its quota is used up";
-  return "it isn't available right now";
-}
+const plan = (arg: EngineChoice | undefined, prev: Thread | undefined) => planEngines(arg, prev, engineEnv());
 
 /** Run on the first engine in `engines`; when it can't take the request, move on to the next. */
-async function onEngines<T>(engines: Engine[], fn: (e: Engine) => Promise<T>): Promise<{ r: T; note: string }> {
-  let firstError: unknown;
-  for (let i = 0; i < engines.length; i++) {
-    try {
-      const r = await fn(engines[i]);
-      const who = ENGINE_NAME[engines[0]];
-      return { r, note: i ? `${who[0].toUpperCase()}${who.slice(1)} couldn't take this (${whyNot(firstError)}), so ${ENGINE_NAME[engines[i]]} did.` : "" };
-    } catch (e) {
-      if (i === 0) firstError = e;
-      if (i === engines.length - 1 || !ranOut(e)) throw e;
-    }
-  }
-  throw new BridgeError("No engine to run on.");
-}
+const onEngines = <T>(engines: Engine[], fn: (e: Engine) => Promise<T>) => runOnEngines(engines, fn, agy.when);
 
 type ImageArgs = { prompt: string; aspect_ratio?: string; thread?: string };
 type Drawn = { images: string[]; conversation: string; seconds: number; engine: Engine; label: string };
