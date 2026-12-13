@@ -3,6 +3,8 @@
   "version": "0.3.0",
   "description": "Let Claude Code hand images and questions to Gemini on your own Google AI plan, two ways: Google's Antigravity CLI or the Gemini website. No API keys.",
   "private": true,
+  "license": "MIT",
+  "author": "Ankit Raikwal",
   "type": "module",
   "main": "dist/index.js",
   "bin": {

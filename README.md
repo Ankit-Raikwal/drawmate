@@ -106,3 +106,7 @@ node scripts/smoke.mjs ask_gemini '{"prompt":"why is the sky blue?","engine":"we
 
 - Neither way makes video or audio; those need pro mode.
 - Quotas aren't published, and Google can change Antigravity's terms, the Gemini website, and their limits.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
