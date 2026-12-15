@@ -2,9 +2,16 @@
   "name": "claude-gemini-bridge",
   "version": "0.3.0",
   "description": "Let Claude Code hand images and questions to Gemini on your own Google AI plan, two ways: Google's Antigravity CLI or the Gemini website. No API keys.",
-  "private": true,
   "license": "MIT",
   "author": "Ankit Raikwal",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AnkitRaikwal-0207/claude-gemini-bridge.git"
+  },
+  "homepage": "https://github.com/AnkitRaikwal-0207/claude-gemini-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/AnkitRaikwal-0207/claude-gemini-bridge/issues"
+  },
   "type": "module",
   "main": "dist/index.js",
   "bin": {
@@ -12,6 +19,7 @@
   },
   "files": [
     "dist",
+    "!dist/**/*.map",
     "skills",
     "README.md"
   ],
@@ -33,7 +41,8 @@
     "start": "node dist/index.js",
     "setup": "node dist/index.js setup",
     "test": "npm run build && node --test",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "prepublishOnly": "npm test"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

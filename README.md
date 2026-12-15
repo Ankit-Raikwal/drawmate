@@ -28,26 +28,34 @@ It also installs a `gemini-design` skill that teaches Claude the brief → draw 
 
 ## Setup
 
-1. Get and build the bridge:
-   ```
-   git clone https://github.com/AnkitRaikwal-0207/claude-gemini-bridge.git
-   cd claude-gemini-bridge
-   npm install && npm run build
-   ```
-2. Set up one or both ways:
+Needs Node.js 20.12 or later.
+
+1. Set up one or both ways:
    - **agy:** install Antigravity CLI, then `agy login` with the Google account that has your AI plan.
      - Windows (PowerShell): `irm https://antigravity.google/cli/install.ps1 | iex`
      - macOS / Linux: `curl -fsSL https://antigravity.google/cli/install.sh | bash`
-   - **The website:** read [the website way](#the-website-way) first, then run `node dist/index.js web-login` and sign in with a spare account.
-3. Run the setup check:
+   - **The website:** read [the website way](#the-website-way) first, then run `npx -y claude-gemini-bridge web-login` and sign in with a spare account.
+2. Run the setup check:
    ```
-   npm run setup
+   npx -y claude-gemini-bridge setup
    ```
-   It shows which ways are ready, signs agy in if needed, installs the design skill to `~/.claude/skills/`, and prints the command to register the server, for example:
+   It shows which ways are ready, signs agy in if needed, installs the design skill to `~/.claude/skills/`, and prints the command to register the server:
    ```
-   claude mcp add --scope user gemini -- node /path/to/claude-gemini-bridge/dist/index.js
+   claude mcp add --scope user gemini -- npx -y claude-gemini-bridge
    ```
-4. Restart Claude Code. `/mcp` should show `gemini` connected. Try: "Use Gemini to make a mockup of a login screen for a fitness app."
+   On Windows it prints `cmd /c npx -y claude-gemini-bridge` instead, which Claude Code needs there.
+3. Restart Claude Code. `/mcp` should show `gemini` connected. Try: "Use Gemini to make a mockup of a login screen for a fitness app."
+
+### From source
+
+```
+git clone https://github.com/AnkitRaikwal-0207/claude-gemini-bridge.git
+cd claude-gemini-bridge
+npm install && npm run build
+npm run setup
+```
+
+Use `node dist/index.js web-login` for the website sign-in. Setup prints a registration command that points at your clone.
 
 ## Way 1: agy
 
@@ -67,10 +75,10 @@ To keep use low, the bridge runs `agy` on its cheapest model (`gemini-4-hydrogen
 Sign in once:
 
 ```
-node dist/index.js web-login
+npx -y claude-gemini-bridge web-login
 ```
 
-That opens Chrome or Edge (whichever is installed) with the bridge's own profile in `~/.claude-gemini-bridge/web/profile`. Sign in with the spare account, wait for the Gemini page, close the window. The bridge checks the sign-in and the website way is ready. Treat that profile folder like a password.
+(From a clone: `node dist/index.js web-login`.) That opens Chrome or Edge (whichever is installed) with the bridge's own profile in `~/.claude-gemini-bridge/web/profile`. Sign in with the spare account, wait for the Gemini page, close the window. The bridge checks the sign-in and the website way is ready. Treat that profile folder like a password.
 
 How it works:
 
@@ -88,7 +96,7 @@ How it works:
 
 ## Settings
 
-All optional; see `.env.example`.
+All optional. Pass them when you register the server, e.g. `claude mcp add --scope user -e GEMINI_BRIDGE_ENGINE=agy gemini -- npx -y claude-gemini-bridge`. From a clone you can put them in a `.env` file instead; see `.env.example`.
 
 - agy: `AGY_PATH`, `GEMINI_BRIDGE_AGY_MODEL`, `GEMINI_BRIDGE_AGY_MODEL_BEST`, `GEMINI_BRIDGE_IMAGE_TIMEOUT`, `GEMINI_BRIDGE_TEXT_TIMEOUT`.
 - Website: `GEMINI_BRIDGE_WEB=0` turns it off, `GEMINI_WEB_SHOW=1` shows the browser window, `GEMINI_WEB_DAILY_CAP`, `GEMINI_WEB_DAILY_TEXT_CAP`, `GEMINI_WEB_MIN_GAP` and `GEMINI_WEB_MIN_GAP_TEXT` (seconds), `GEMINI_WEB_IDLE_CLOSE` (minutes), `GEMINI_WEB_BROWSER` (path to Chrome or Edge), `GEMINI_WEB_URL` (e.g. `https://gemini.google.com/u/1/app`).
@@ -96,6 +104,8 @@ All optional; see `.env.example`.
 - Pro mode: `GEMINI_API_KEY` adds video and speech, billed to that key.
 
 ## Test without Claude
+
+From a clone:
 
 ```
 node scripts/smoke.mjs gemini_status '{}'

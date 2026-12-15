@@ -84,7 +84,9 @@ export async function runSetup(): Promise<number> {
   // registration command
   const onPath = bin ? (process.env.PATH ?? "").split(path.delimiter).some((d) => d && path.resolve(d) === path.dirname(bin)) : true;
   const env = onPath ? "" : ` -e AGY_PATH="${bin}"`;
-  console.log(`\nRegister the bridge with Claude Code (once):\n\n  claude mcp add --scope user${env} gemini -- ${launch}\n`);
+  // Claude Code on native Windows can't start npx directly; it needs the cmd /c wrapper.
+  const serve = fromNpx && process.platform === "win32" ? `cmd /c ${launch}` : launch;
+  console.log(`\nRegister the bridge with Claude Code (once):\n\n  claude mcp add --scope user${env} gemini -- ${serve}\n`);
   console.log(
     "Then restart Claude Code and ask it for an image, e.g. \"make a mockup of a login screen with Gemini\".\n" +
       "With both ways set up, the bridge uses whichever has room; say \"use agy\" or \"use the website\" to choose.\n",
