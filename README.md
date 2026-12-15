@@ -4,6 +4,8 @@
 
 **Claude Code can't draw. Now it can.**
 
+![DrawMate demo: Claude Code asks Gemini for a landing page mockup, refines it, builds it as HTML and CSS, gets a second opinion from Gemini, then makes an app icon](docs/demo.gif)
+
 DrawMate (formerly `claude-gemini-bridge`) is a Claude Code plugin and MCP server that lets Claude hand pictures and questions to Gemini, on the Google AI plan you already pay for, and get the result back in the same chat. Ask for a mockup, Claude writes the brief, Gemini draws it, Claude looks at it, asks for fixes, and can then build it as real code.
 
 No API keys. There are two ways to run it, and you choose: set up one or both.
