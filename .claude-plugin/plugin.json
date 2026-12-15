@@ -1,7 +1,7 @@
 {
   "name": "drawmate",
   "displayName": "DrawMate",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Claude Code can't draw. Now it can: Gemini makes your mockups, icons and images on the Google AI plan you already pay for. No API key.",
   "author": {
     "name": "Ankit Raikwal",

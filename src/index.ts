@@ -14,7 +14,7 @@ import { getThread, setThread, type Thread } from "./threads.js";
 import { BridgeError, checkFiles, freePath, ImageLimitError, sleep, slug, stamp } from "./util.js";
 import * as web from "./web.js";
 
-const VERSION = "0.3.1";
+const VERSION = "0.3.2";
 
 if (process.argv[2] === "setup") {
   const { runSetup } = await import("./setup.js");
@@ -146,6 +146,7 @@ async function drawWithAgy(a: ImageArgs, files: string[], prev: Thread | undefin
   if (!r.images.length) {
     const until = agy.noteImageLimit(r.text);
     if (until) throw new ImageLimitError(imageLimitText(until), until);
+    if (agy.BUSY_TEXT.test(r.text)) throw agy.busyError(r.text.match(/[^\n]*(?:no capacity|\b503\b|overloaded|unavailable)[^\n]*/i)?.[0] ?? r.text);
     throw new BridgeError(`Gemini did not return an image.${r.text ? `\nGemini said: ${r.text}` : ""}`);
   }
   agy.clearImageLimit();

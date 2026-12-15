@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { config } from "./config.js";
-import { BridgeError, killTree, QuotaError, UnavailableError } from "./util.js";
+import { BridgeError, BusyError, killTree, QuotaError, UnavailableError } from "./util.js";
 
 const IS_WIN = process.platform === "win32";
 const EXE = IS_WIN ? "agy.exe" : "agy";
@@ -166,8 +166,16 @@ export function classify(raw: Raw, j: AgyJson | undefined, what: string): Bridge
   if (/RESOURCE_EXHAUSTED|quota|rate.?limit|exhausted|\b429\b/i.test(blob)) {
     return new QuotaError(`Your Antigravity (agy) quota is used up: ${msg}\nIt refreshes on its own; run gemini_status to see when.`);
   }
+  if (BUSY_TEXT.test(blob)) return busyError(msg);
   return new BridgeError(`${what} failed: ${msg}`);
 }
+
+// Google's servers sometimes have no room for a model ("HTTP 503: No capacity available for model ..."). It passes
+// in minutes and costs no quota, so it counts as "can't take it now": with engine both, the other way runs instead.
+export const BUSY_TEXT = /no capacity available|\b503\b|overloaded|\bUNAVAILABLE\b/i;
+
+export const busyError = (detail: string) =>
+  new BusyError(`Google's servers are busy on agy right now (${detail.trim().split(/\r?\n/)[0].slice(0, 200)}). Try again in a few minutes.`);
 
 // ---------------- image limit ----------------
 // Image generation has its own cap per 5-hour window that `agy usage` does not show (on a Google AI Pro trial

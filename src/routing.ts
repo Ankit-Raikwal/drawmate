@@ -1,6 +1,6 @@
 import { ENGINE_NAME, type Engine, type EngineChoice } from "./settings.js";
 import type { Thread } from "./threads.js";
-import { BridgeError, ImageLimitError, QuotaError, UnavailableError } from "./util.js";
+import { BridgeError, BusyError, ImageLimitError, QuotaError, UnavailableError } from "./util.js";
 
 export type EngineEnv = {
   chosen?: EngineChoice;
@@ -35,6 +35,7 @@ export const ranOut = (e: unknown) => e instanceof ImageLimitError || e instance
 export function whyNot(e: unknown, formatWhen: (d: Date) => string = (d) => d.toLocaleString()) {
   if (e instanceof ImageLimitError) return `its image limit is used up until ${formatWhen(e.until)}`;
   if (e instanceof QuotaError) return "its quota is used up";
+  if (e instanceof BusyError) return "Google's servers were busy";
   return "it isn't available right now";
 }
 

@@ -21,6 +21,9 @@ export class QuotaError extends BridgeError {}
 /** An engine can't be used right now: not installed, not signed in, or blocked by a robot check. */
 export class UnavailableError extends BridgeError {}
 
+/** Google's servers have no capacity for the request right now (HTTP 503). Passes on its own in minutes. */
+export class BusyError extends UnavailableError {}
+
 /** Kill a process and its children (browsers and agy both spawn helpers). */
 export function killTree(pid: number) {
   if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true });

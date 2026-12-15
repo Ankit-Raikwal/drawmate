@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { agyError, classify, clearImageLimit, imageLimitUntil, imagesSince, lastJson, noteImageLimit } from "../dist/agy.js";
+import { agyError, BUSY_TEXT, busyError, classify, clearImageLimit, imageLimitUntil, imagesSince, lastJson, noteImageLimit } from "../dist/agy.js";
 import { config } from "../dist/config.js";
-import { BridgeError, QuotaError, UnavailableError } from "../dist/util.js";
+import { BridgeError, BusyError, QuotaError, UnavailableError } from "../dist/util.js";
 import { clearLimit, limitUntil, noteLimit, recordSend, samePage, usedToday, withEnglish } from "../dist/web.js";
 
 describe("agy parsing & state", () => {
@@ -59,6 +59,22 @@ describe("agy parsing & state", () => {
     const genericErr = classify({ code: 2, stdout: "", stderr: "unexpected failure", killed: false }, undefined, "Gemini");
     assert.ok(genericErr instanceof BridgeError);
     assert.equal(genericErr.message, "Gemini failed: unexpected failure");
+  });
+
+  it("treats Google's no-capacity errors as busy, so engine both moves on", () => {
+    const busy = classify(
+      { code: 1, stdout: "", stderr: 'AGY_ERROR: {"status":"UNAVAILABLE","short_error":"HTTP 503: No capacity available"}', killed: false },
+      undefined,
+      "Image generation",
+    );
+    assert.ok(busy instanceof BusyError);
+    assert.ok(busy instanceof UnavailableError);
+    assert.match(busy.message, /servers are busy/);
+
+    // The agent reports it in its reply text when the image subagent fails (seen 2026-12-15).
+    assert.ok(BUSY_TEXT.test("The `image-generator` subagent returned a server capacity error (`HTTP 503: No capacity available for model gemini-nano-banana-3 on the server`)."));
+    assert.ok(!BUSY_TEXT.test("/tmp/work/hero.png"));
+    assert.match(busyError("HTTP 503: No capacity available\nmore lines").message, /\(HTTP 503: No capacity available\)/);
   });
 
   it("tracks image limit reset times and clears them", () => {

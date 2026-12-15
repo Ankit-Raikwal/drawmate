@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { defaultEngine, onEngines, planEngines, ranOut, whyNot } from "../dist/routing.js";
-import { BridgeError, ImageLimitError, QuotaError, UnavailableError } from "../dist/util.js";
+import { BridgeError, BusyError, ImageLimitError, QuotaError, UnavailableError } from "../dist/util.js";
 
 describe("defaultEngine", () => {
   it("returns explicit choice when user has chosen", () => {
@@ -103,5 +103,16 @@ describe("onEngines fallback", () => {
     assert.equal(ranOut(new QuotaError("q")), true);
     assert.equal(ranOut(new BridgeError("b")), false);
     assert.equal(whyNot(new QuotaError("q")), "its quota is used up");
+    assert.equal(ranOut(new BusyError("busy")), true);
+    assert.equal(whyNot(new BusyError("busy")), "Google's servers were busy");
+  });
+
+  it("moves to the website when agy's servers are busy", async () => {
+    const { r, note } = await onEngines(["agy", "web"], async (e) => {
+      if (e === "agy") throw new BusyError("busy");
+      return "drawn on the website";
+    });
+    assert.equal(r, "drawn on the website");
+    assert.match(note, /servers were busy/);
   });
 });
