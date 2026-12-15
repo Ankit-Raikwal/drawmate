@@ -6,11 +6,11 @@
   "author": "Ankit Raikwal",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AnkitRaikwal-0207/drawmate.git"
+    "url": "git+https://github.com/Ankit-Raikwal/drawmate.git"
   },
-  "homepage": "https://github.com/AnkitRaikwal-0207/drawmate#readme",
+  "homepage": "https://github.com/Ankit-Raikwal/drawmate#readme",
   "bugs": {
-    "url": "https://github.com/AnkitRaikwal-0207/drawmate/issues"
+    "url": "https://github.com/Ankit-Raikwal/drawmate/issues"
   },
   "type": "module",
   "main": "dist/index.js",

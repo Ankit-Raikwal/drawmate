@@ -42,9 +42,9 @@ Needs Node.js 20.12 or later.
 2. Add it to Claude Code, one of these two ways:
    - **As a plugin** (the server and the design skill in one step). In Claude Code:
      ```
-     /plugin install drawmate --marketplace AnkitRaikwal-0207/drawmate
+     /plugin install drawmate --marketplace Ankit-Raikwal/drawmate
      ```
-     On Claude Code older than 2.1.275, run `/plugin marketplace add AnkitRaikwal-0207/drawmate`, then `/plugin install drawmate@drawmate`. The first start downloads the bridge from npm, so give it a moment.
+     On Claude Code older than 2.1.275, run `/plugin marketplace add Ankit-Raikwal/drawmate`, then `/plugin install drawmate@drawmate`. The first start downloads the bridge from npm, so give it a moment.
    - **By hand**, with the setup check:
      ```
      npx -y drawmate setup
@@ -61,7 +61,7 @@ Needs Node.js 20.12 or later.
 ### From source
 
 ```
-git clone https://github.com/AnkitRaikwal-0207/drawmate.git
+git clone https://github.com/Ankit-Raikwal/drawmate.git
 cd drawmate
 npm install && npm run build
 npm run setup
