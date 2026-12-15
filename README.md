@@ -23,7 +23,7 @@ No API keys. There are two ways to run it, and you choose: set up one or both.
 | | **Way 1: agy** | **Way 2: the Gemini website** |
 |---|---|---|
 | What it is | Google's own [Antigravity CLI](https://antigravity.google/docs/cli/install), signed in once with your Google account | gemini.google.com in a real browser (Chrome or Edge) on its own profile, signed in once |
-| Images | About 13 per 5 hours on a Google AI Pro trial | About 100 a day on the site; the bridge caps itself at 40 |
+| Images | Limited by your Google plan, with a cap that resets every few hours | More a day, also set by your Google plan; the bridge also stops itself at 40 a day (you can change it) |
 | Models for questions | Gemini 4 Hydrogen (low to xhigh) | Gemini 4 Hydrogen, and Gemini 4 Neon ("Deeper analysis") |
 | Speed | Image about 35–40 s, question about 20 s | Image about 60 s, question 20–35 s, plus a short wait between requests |
 | Local files | Read directly | Uploaded through the page |
@@ -110,8 +110,8 @@ Each tool call runs `agy -p "<task>" --output-format json` in a temporary folder
 
 Two limits apply, both separate from the Gemini app's own:
 
-- **Antigravity model quota** (a 5-hour window and a weekly window). `agy usage` shows it. One image or question uses well under 1% of the 5-hour window.
-- **Image generation cap**, per 5-hour window. `agy usage` doesn't show it. On a Google AI Pro trial it ran out after 13 images while `agy usage` still showed 92% left. When it runs out, `gemini_image` says when it resets.
+- **Antigravity model quota** (a 5-hour window and a weekly window). `agy usage` shows it. One image or question uses only a small part of it.
+- **Image generation cap**, separate from that quota. `agy usage` doesn't show it, and it depends on your Google plan. When it runs out, DrawMate moves to the website if it's set up (or offers to, if you chose agy only); otherwise it says when agy resets and offers to set up the website.
 
 To keep use low, the bridge runs `agy` on its cheapest model (`gemini-4-hydrogen-low`) from an empty folder, so it doesn't read your project, sends it one short task per call, and tells it to make exactly one image with no retakes. Use it for tasks, not as a raw chat pipe: Google's Antigravity terms ban using `agy` as a model proxy for an external agent loop.
 

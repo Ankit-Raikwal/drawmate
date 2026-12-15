@@ -38,7 +38,7 @@ Treat the approved image as the design spec and implement it in the project's st
 
 The bridge runs Gemini in one of two ways, and the user decides which:
 
-- **agy**: Google's Antigravity CLI. Official, no account risk. About 13 images per 5 hours on a Pro trial.
+- **agy**: Google's Antigravity CLI. Official, no account risk. How many images depends on the user's Google plan.
 - **web**: the Gemini website in a browser on the user's spare account. More images a day (the bridge caps at 40), Gemini 4 Neon for questions, a little slower. Google can restrict accounts that automate its website, hence the spare account.
 - **both**: whichever has room, switching when one runs out.
 

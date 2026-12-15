@@ -14,7 +14,7 @@ import { getThread, setThread, type Thread } from "./threads.js";
 import { BridgeError, checkFiles, freePath, ImageLimitError, sleep, slug, stamp } from "./util.js";
 import * as web from "./web.js";
 
-const VERSION = "0.3.6";
+const VERSION = "0.3.7";
 
 if (process.argv[2] === "setup") {
   const { runSetup } = await import("./setup.js");
@@ -85,7 +85,7 @@ const RULES =
   "Rules: do not create, copy, move or edit any files yourself, do not run terminal commands, and do not open or review the result.";
 
 const imageLimitText = (until: Date) =>
-  `Gemini's image limit for this 5-hour window is used up. It resets ${agy.when(until)}.\n` +
+  `agy's image limit is used up. It resets ${agy.when(until)}.\n` +
   "This limit is separate from the percentages agy usage shows. Text questions (ask_gemini) still work. " +
   "Tell the user, and offer to run the image then; don't retry with agy before that.\n" +
   websiteOffer();
@@ -117,7 +117,7 @@ const setupHelp = () =>
   [
     "DrawMate isn't set up yet. It works in two ways; ask the user which one they want (or both), set it up, then send this request again.",
     "",
-    "1. agy, Google's Antigravity CLI: official, no account risk, about 13 images per 5 hours on a Google AI Pro trial.",
+    "1. agy, Google's Antigravity CLI: official, no account risk; how many images depends on the user's Google plan.",
     `   Set up: run Google's installer${process.platform === "win32" ? " in PowerShell" : ""}: ${agy.INSTALL_CMD}`,
     "   then run `agy login`, which opens Google sign-in for the account that has the user's Google AI plan.",
     `   Already installed? DrawMate didn't find it: set the AGY_PATH environment variable to the full path of ${agy.EXE}, then restart Claude Code.`,
@@ -206,8 +206,8 @@ server.registerTool(
       "app and web screens, landing pages, logos, icons, illustrations, posters, product shots, and edits to existing images " +
       "(pass input_images). Write a detailed visual brief: layout, components, colors, exact text to render, style. The image " +
       "is saved to disk and returned so you can check it. To refine, call again with the same thread and describe only the change. " +
-      "Takes about 30-60 seconds. Two ways to run it (see engine): agy allows about 13 images per 5 hours on a Pro trial; the " +
-      "website about 40 a day, slower because it waits between images. Make one image per idea, and ask the user before " +
+      "Takes about 30-60 seconds. Two ways to run it (see engine); both have image limits set by the user's Google plan, and the " +
+      "website is slower because it waits between images. Make one image per idea, and ask the user before " +
       "generating several directions or variations. The result says which engine made it.",
     inputSchema: {
       prompt: z.string().describe("Detailed visual brief for a new image, or (with a thread or input_images) the change to make."),
@@ -397,7 +397,7 @@ async function agyStatus(lines: string[], bin: string) {
         `Images generated in this 5-hour window (all agy sessions): ${agy.imagesSince(start)}`,
         blocked
           ? `Image limit: USED UP, resets ${agy.when(blocked)}`
-          : "Image limit: has its own cap not shown above (a Google AI Pro trial hit it at 13 images); gemini_image reports the reset time when it runs out.",
+          : "Image limit: agy has its own image cap, not shown above, which depends on the Google plan; gemini_image reports the reset time when it runs out.",
       );
       const m = await agy.models().catch(() => []);
       if (m.length) lines.push("", `Models: ${m.join(", ")} (bridge uses ${config.agy.model}; best = ${config.agy.bestModel})`);
