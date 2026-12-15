@@ -18,7 +18,7 @@ const child =
     : spawn("npx", args, { stdio: "inherit" });
 
 child.on("error", (e) => {
-  console.error(`claude-gemini-bridge: couldn't start npx (${e.message}). Install Node.js 20.12 or later.`);
+  console.error(`drawmate: couldn't start npx (${e.message}). Install Node.js 20.12 or later.`);
   process.exit(1);
 });
 child.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));

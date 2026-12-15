@@ -4,7 +4,7 @@
 
 **Claude Code can't draw. Now it can.**
 
-DrawMate (npm package `claude-gemini-bridge`) is a Claude Code plugin and MCP server that lets Claude hand pictures and questions to Gemini, on the Google AI plan you already pay for, and get the result back in the same chat. Ask for a mockup, Claude writes the brief, Gemini draws it, Claude looks at it, asks for fixes, and can then build it as real code.
+DrawMate (formerly `claude-gemini-bridge`) is a Claude Code plugin and MCP server that lets Claude hand pictures and questions to Gemini, on the Google AI plan you already pay for, and get the result back in the same chat. Ask for a mockup, Claude writes the brief, Gemini draws it, Claude looks at it, asks for fixes, and can then build it as real code.
 
 No API keys. There are two ways to run it, and you choose: set up one or both.
 
@@ -38,22 +38,22 @@ Needs Node.js 20.12 or later.
    - **agy:** install Antigravity CLI, then `agy login` with the Google account that has your AI plan.
      - Windows (PowerShell): `irm https://antigravity.google/cli/install.ps1 | iex`
      - macOS / Linux: `curl -fsSL https://antigravity.google/cli/install.sh | bash`
-   - **The website:** read [the website way](#the-website-way) first, then run `npx -y claude-gemini-bridge web-login` and sign in with a spare account.
+   - **The website:** read [the website way](#the-website-way) first, then run `npx -y drawmate web-login` and sign in with a spare account.
 2. Add it to Claude Code, one of these two ways:
    - **As a plugin** (the server and the design skill in one step). In Claude Code:
      ```
-     /plugin install drawmate --marketplace AnkitRaikwal-0207/claude-gemini-bridge
+     /plugin install drawmate --marketplace AnkitRaikwal-0207/drawmate
      ```
-     On Claude Code older than 2.1.275, run `/plugin marketplace add AnkitRaikwal-0207/claude-gemini-bridge`, then `/plugin install drawmate@drawmate`. The first start downloads the bridge from npm, so give it a moment.
+     On Claude Code older than 2.1.275, run `/plugin marketplace add AnkitRaikwal-0207/drawmate`, then `/plugin install drawmate@drawmate`. The first start downloads the bridge from npm, so give it a moment.
    - **By hand**, with the setup check:
      ```
-     npx -y claude-gemini-bridge setup
+     npx -y drawmate setup
      ```
      It shows which ways are ready, signs agy in if needed, installs the design skill to `~/.claude/skills/`, and prints the command to register the server:
      ```
-     claude mcp add --scope user gemini -- npx -y claude-gemini-bridge
+     claude mcp add --scope user gemini -- npx -y drawmate
      ```
-     On Windows it prints `cmd /c npx -y claude-gemini-bridge` instead, which Claude Code needs there.
+     On Windows it prints `cmd /c npx -y drawmate` instead, which Claude Code needs there.
 
    Use one, not both. Moving to the plugin later? Remove the hand-made setup first: `claude mcp remove gemini --scope user`, and delete `~/.claude/skills/gemini-design`.
 3. Restart Claude Code (or run `/reload-plugins`). `/mcp` should show `gemini` connected (as `plugin:drawmate:gemini` for the plugin). Try: "Use Gemini to make a mockup of a login screen for a fitness app."
@@ -61,8 +61,8 @@ Needs Node.js 20.12 or later.
 ### From source
 
 ```
-git clone https://github.com/AnkitRaikwal-0207/claude-gemini-bridge.git
-cd claude-gemini-bridge
+git clone https://github.com/AnkitRaikwal-0207/drawmate.git
+cd drawmate
 npm install && npm run build
 npm run setup
 ```
@@ -87,7 +87,7 @@ To keep use low, the bridge runs `agy` on its cheapest model (`gemini-4-hydrogen
 Sign in once:
 
 ```
-npx -y claude-gemini-bridge web-login
+npx -y drawmate web-login
 ```
 
 (From a clone: `node dist/index.js web-login`.) That opens Chrome or Edge (whichever is installed) with the bridge's own profile in `~/.claude-gemini-bridge/web/profile`. Sign in with the spare account, wait for the Gemini page, close the window. The bridge checks the sign-in and the website way is ready. Treat that profile folder like a password.
@@ -108,7 +108,7 @@ How it works:
 
 ## Settings
 
-All optional. With the plugin, set them in your environment before starting Claude Code. By hand, pass them when you register the server, e.g. `claude mcp add --scope user -e GEMINI_BRIDGE_ENGINE=agy gemini -- npx -y claude-gemini-bridge`. From a clone you can put them in a `.env` file instead; see `.env.example`.
+All optional. With the plugin, set them in your environment before starting Claude Code. By hand, pass them when you register the server, e.g. `claude mcp add --scope user -e GEMINI_BRIDGE_ENGINE=agy gemini -- npx -y drawmate`. From a clone you can put them in a `.env` file instead; see `.env.example`.
 
 - agy: `AGY_PATH`, `GEMINI_BRIDGE_AGY_MODEL`, `GEMINI_BRIDGE_AGY_MODEL_BEST`, `GEMINI_BRIDGE_IMAGE_TIMEOUT`, `GEMINI_BRIDGE_TEXT_TIMEOUT`.
 - Website: `GEMINI_BRIDGE_WEB=0` turns it off, `GEMINI_WEB_SHOW=1` shows the browser window, `GEMINI_WEB_DAILY_CAP`, `GEMINI_WEB_DAILY_TEXT_CAP`, `GEMINI_WEB_MIN_GAP` and `GEMINI_WEB_MIN_GAP_TEXT` (seconds), `GEMINI_WEB_IDLE_CLOSE` (minutes), `GEMINI_WEB_BROWSER` (path to Chrome or Edge), `GEMINI_WEB_URL` (e.g. `https://gemini.google.com/u/1/app`).

@@ -5,7 +5,7 @@ description: Design loop with Gemini for visuals. Use when the user wants a UI/U
 
 # Design with Gemini
 
-Claude cannot draw pictures. The `gemini_image` tool (claude-gemini-bridge MCP server) sends the drawing to Gemini on the user's Google AI plan and returns the image. Use this loop.
+Claude cannot draw pictures. The `gemini_image` tool (DrawMate MCP server) sends the drawing to Gemini on the user's Google AI plan and returns the image. Use this loop.
 
 ## 1. Write the brief
 

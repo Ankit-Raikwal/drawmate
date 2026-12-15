@@ -14,7 +14,7 @@ import { getThread, setThread, type Thread } from "./threads.js";
 import { BridgeError, checkFiles, freePath, ImageLimitError, sleep, slug, stamp } from "./util.js";
 import * as web from "./web.js";
 
-const VERSION = "0.3.0";
+const VERSION = "0.3.1";
 
 if (process.argv[2] === "setup") {
   const { runSetup } = await import("./setup.js");
@@ -23,7 +23,7 @@ if (process.argv[2] === "setup") {
 if (process.argv[2] === "web-login") process.exit(await web.runLogin());
 
 const server = new McpServer(
-  { name: "claude-gemini-bridge", version: VERSION },
+  { name: "drawmate", version: VERSION },
   {
     instructions: [
       "Bridge to Google Gemini on the user's own Google AI plan. There are two ways to run it, and the user chooses:",
@@ -494,4 +494,4 @@ if (config.apiKey) {
 process.stdin.on("end", () => void web.close().finally(() => process.exit(0)));
 
 await server.connect(new StdioServerTransport());
-console.error(`claude-gemini-bridge ${VERSION} ready (agy: ${agy.findAgy() ?? "NOT FOUND"}, pro mode: ${config.apiKey ? "on" : "off"}, output: ${config.outDir})`);
+console.error(`drawmate ${VERSION} ready (agy: ${agy.findAgy() ?? "NOT FOUND"}, pro mode: ${config.apiKey ? "on" : "off"}, output: ${config.outDir})`);

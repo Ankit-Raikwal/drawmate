@@ -1,14 +1,14 @@
 {
   "name": "drawmate",
   "displayName": "DrawMate",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Claude Code can't draw. Now it can: Gemini makes your mockups, icons and images on the Google AI plan you already pay for. No API key.",
   "author": {
     "name": "Ankit Raikwal",
     "url": "https://github.com/AnkitRaikwal-0207"
   },
-  "homepage": "https://github.com/AnkitRaikwal-0207/claude-gemini-bridge#readme",
-  "repository": "https://github.com/AnkitRaikwal-0207/claude-gemini-bridge",
+  "homepage": "https://github.com/AnkitRaikwal-0207/drawmate#readme",
+  "repository": "https://github.com/AnkitRaikwal-0207/drawmate",
   "license": "MIT",
   "keywords": [
     "gemini",

@@ -27,7 +27,7 @@ export const config = {
 
   /**
    * The website way: drives gemini.google.com in a real browser on its own profile. Off until
-   * `claude-gemini-bridge web-login` has been run; GEMINI_BRIDGE_WEB=0 turns it off again.
+   * `drawmate web-login` has been run; GEMINI_BRIDGE_WEB=0 turns it off again.
    */
   web: {
     enabled: process.env.GEMINI_BRIDGE_WEB !== "0",

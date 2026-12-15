@@ -1,5 +1,5 @@
 // The website engine: drives gemini.google.com in a real Chrome or Edge on the bridge's own profile, signed in by
-// hand once with `claude-gemini-bridge web-login`. For personal use: automating the consumer website is outside
+// hand once with `drawmate web-login`. For personal use: automating the consumer website is outside
 // Google's terms, so it stays off until the user signs in (with a spare account), and it is paced like a person
 // using the site: one request at a time, a gap between images, a daily cap.
 //
@@ -22,10 +22,10 @@ const stateFile = () => path.join(homeDir(), "state.json");
 const readyFile = () => path.join(homeDir(), "signed-in.json");
 const TMP = path.join(os.tmpdir(), "claude-gemini-bridge", "web");
 
-const LOGIN_CMD = "claude-gemini-bridge web-login";
+const LOGIN_CMD = "drawmate web-login";
 const loginHelp = () =>
   `Gemini website: the bridge's browser profile is not signed in. Run \`node "${path.resolve(process.argv[1] ?? "dist/index.js")}" web-login\` ` +
-  `(or \`npx ${LOGIN_CMD}\`) in a terminal and sign in with your spare Google account.`;
+  `(or \`npx -y ${LOGIN_CMD}\`) in a terminal and sign in with your spare Google account.`;
 
 // ---------------- selectors ----------------
 
@@ -747,7 +747,7 @@ function run(opts: { prompt: string; files?: string[]; chatUrl?: string; kind: K
 export function statusLines(): string[] {
   if (!config.web.enabled) return ["Website: turned off (GEMINI_BRIDGE_WEB=0)"];
   const br = findBrowser();
-  if (!fs.existsSync(readyFile())) return [`Website: not set up (run ${LOGIN_CMD} to sign in a spare Google account)${br ? "" : "; no Chrome or Edge found"}`];
+  if (!fs.existsSync(readyFile())) return [`Website: not set up (run npx -y ${LOGIN_CMD} to sign in a spare Google account)${br ? "" : "; no Chrome or Edge found"}`];
   const blocked = limitUntil();
   return [
     `Website: ready, ${br?.name ?? "NO BROWSER FOUND"}, signed in as ${signedInAs() ?? "unknown"}`,
@@ -759,7 +759,7 @@ export function statusLines(): string[] {
 
 // ---------------- sign-in (terminal) ----------------
 
-/** `claude-gemini-bridge web-login`: open the bridge's browser profile for the user to sign in, then check it. */
+/** `drawmate web-login`: open the bridge's browser profile for the user to sign in, then check it. */
 export async function runLogin(): Promise<number> {
   const br = findBrowser();
   if (!br) {

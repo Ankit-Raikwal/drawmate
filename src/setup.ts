@@ -1,4 +1,4 @@
-// `npx claude-gemini-bridge setup`: checks both ways of running the bridge (agy and the Gemini website), signs agy
+// `npx drawmate setup`: checks both ways of running the bridge (agy and the Gemini website), signs agy
 // in if it is installed, installs the design skill, and prints the command that registers the bridge with Claude Code.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -63,9 +63,9 @@ function checkWeb(launch: string): boolean {
 }
 
 export async function runSetup(): Promise<number> {
-  console.log("\nclaude-gemini-bridge setup\n");
+  console.log("\nDrawMate setup\n");
   const fromNpx = /[\\/](_npx|node_modules)[\\/]/.test(ROOT);
-  const launch = fromNpx ? "npx -y claude-gemini-bridge" : `node "${path.join(ROOT, "dist", "index.js")}"`;
+  const launch = fromNpx ? "npx -y drawmate" : `node "${path.join(ROOT, "dist", "index.js")}"`;
 
   const bin = await checkAgy();
   const webReady = checkWeb(launch);
