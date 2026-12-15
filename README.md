@@ -1,8 +1,10 @@
-<img src=".claude-plugin/icon.png" alt="DrawMate icon: a coral pencil drawing a stroke that turns blue-violet" width="96" align="right">
+<p align="center">
+  <img src="docs/logo.png" alt="DrawMate icon: a coral pencil drawing a stroke that turns blue-violet" width="96">
+</p>
 
-# DrawMate
+<h1 align="center">DrawMate</h1>
 
-**Claude Code can't draw. Now it can.**
+<p align="center"><strong>Claude Code can't draw. Now it can.</strong></p>
 
 ![DrawMate demo: Claude Code asks Gemini for a landing page mockup, refines it, builds it as HTML and CSS, gets a second opinion from Gemini, then makes an app icon](docs/demo.gif)
 
