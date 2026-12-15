@@ -35,16 +35,24 @@ Needs Node.js 20.12 or later.
      - Windows (PowerShell): `irm https://antigravity.google/cli/install.ps1 | iex`
      - macOS / Linux: `curl -fsSL https://antigravity.google/cli/install.sh | bash`
    - **The website:** read [the website way](#the-website-way) first, then run `npx -y claude-gemini-bridge web-login` and sign in with a spare account.
-2. Run the setup check:
-   ```
-   npx -y claude-gemini-bridge setup
-   ```
-   It shows which ways are ready, signs agy in if needed, installs the design skill to `~/.claude/skills/`, and prints the command to register the server:
-   ```
-   claude mcp add --scope user gemini -- npx -y claude-gemini-bridge
-   ```
-   On Windows it prints `cmd /c npx -y claude-gemini-bridge` instead, which Claude Code needs there.
-3. Restart Claude Code. `/mcp` should show `gemini` connected. Try: "Use Gemini to make a mockup of a login screen for a fitness app."
+2. Add it to Claude Code, one of these two ways:
+   - **As a plugin** (the server and the design skill in one step). In Claude Code:
+     ```
+     /plugin install gemini-bridge --marketplace AnkitRaikwal-0207/claude-gemini-bridge
+     ```
+     On Claude Code older than 2.1.275, run `/plugin marketplace add AnkitRaikwal-0207/claude-gemini-bridge`, then `/plugin install gemini-bridge@gemini-bridge`. The first start downloads the bridge from npm, so give it a moment.
+   - **By hand**, with the setup check:
+     ```
+     npx -y claude-gemini-bridge setup
+     ```
+     It shows which ways are ready, signs agy in if needed, installs the design skill to `~/.claude/skills/`, and prints the command to register the server:
+     ```
+     claude mcp add --scope user gemini -- npx -y claude-gemini-bridge
+     ```
+     On Windows it prints `cmd /c npx -y claude-gemini-bridge` instead, which Claude Code needs there.
+
+   Use one, not both. Moving to the plugin later? Remove the hand-made setup first: `claude mcp remove gemini --scope user`, and delete `~/.claude/skills/gemini-design`.
+3. Restart Claude Code (or run `/reload-plugins`). `/mcp` should show `gemini` connected (as `plugin:gemini-bridge:gemini` for the plugin). Try: "Use Gemini to make a mockup of a login screen for a fitness app."
 
 ### From source
 
@@ -96,7 +104,7 @@ How it works:
 
 ## Settings
 
-All optional. Pass them when you register the server, e.g. `claude mcp add --scope user -e GEMINI_BRIDGE_ENGINE=agy gemini -- npx -y claude-gemini-bridge`. From a clone you can put them in a `.env` file instead; see `.env.example`.
+All optional. With the plugin, set them in your environment before starting Claude Code. By hand, pass them when you register the server, e.g. `claude mcp add --scope user -e GEMINI_BRIDGE_ENGINE=agy gemini -- npx -y claude-gemini-bridge`. From a clone you can put them in a `.env` file instead; see `.env.example`.
 
 - agy: `AGY_PATH`, `GEMINI_BRIDGE_AGY_MODEL`, `GEMINI_BRIDGE_AGY_MODEL_BEST`, `GEMINI_BRIDGE_IMAGE_TIMEOUT`, `GEMINI_BRIDGE_TEXT_TIMEOUT`.
 - Website: `GEMINI_BRIDGE_WEB=0` turns it off, `GEMINI_WEB_SHOW=1` shows the browser window, `GEMINI_WEB_DAILY_CAP`, `GEMINI_WEB_DAILY_TEXT_CAP`, `GEMINI_WEB_MIN_GAP` and `GEMINI_WEB_MIN_GAP_TEXT` (seconds), `GEMINI_WEB_IDLE_CLOSE` (minutes), `GEMINI_WEB_BROWSER` (path to Chrome or Edge), `GEMINI_WEB_URL` (e.g. `https://gemini.google.com/u/1/app`).

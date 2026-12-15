@@ -1,0 +1,39 @@
+{
+  "name": "gemini-bridge",
+  "displayName": "Gemini Bridge",
+  "version": "0.3.0",
+  "description": "Hand images and questions to Gemini on your own Google AI plan, two ways: Google's Antigravity CLI or the Gemini website. No API keys.",
+  "author": {
+    "name": "Ankit Raikwal",
+    "url": "https://github.com/AnkitRaikwal-0207"
+  },
+  "homepage": "https://github.com/AnkitRaikwal-0207/claude-gemini-bridge#readme",
+  "repository": "https://github.com/AnkitRaikwal-0207/claude-gemini-bridge",
+  "license": "MIT",
+  "keywords": [
+    "gemini",
+    "mcp",
+    "image-generation",
+    "ui-mockup",
+    "antigravity",
+    "nano-banana"
+  ],
+  "mcpServers": {
+    "gemini": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/plugin/start.mjs"
+      ]
+    }
+  },
+  "network": {
+    "hosts": [
+      "registry.npmjs.org",
+      "gemini.google.com",
+      "accounts.google.com",
+      "*.googleusercontent.com",
+      "*.gstatic.com",
+      "generativelanguage.googleapis.com"
+    ]
+  }
+}

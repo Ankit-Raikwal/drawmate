@@ -1,0 +1,22 @@
+{
+  "name": "gemini-bridge",
+  "description": "Claude Code plugin that hands images and questions to Gemini on your own Google AI plan.",
+  "owner": {
+    "name": "Ankit Raikwal",
+    "url": "https://github.com/AnkitRaikwal-0207"
+  },
+  "plugins": [
+    {
+      "name": "gemini-bridge",
+      "source": "./",
+      "description": "Hand images and questions to Gemini on your own Google AI plan, two ways: Google's Antigravity CLI or the Gemini website. No API keys.",
+      "category": "design",
+      "tags": [
+        "gemini",
+        "image-generation",
+        "ui-mockup",
+        "mcp"
+      ]
+    }
+  ]
+}
