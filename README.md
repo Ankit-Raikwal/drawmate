@@ -1,3 +1,5 @@
+<img src=".claude-plugin/icon.png" alt="DrawMate icon: a coral pencil drawing a stroke that turns blue-violet" width="96" align="right">
+
 # DrawMate
 
 **Claude Code can't draw. Now it can.**
