@@ -1,15 +1,15 @@
 {
-  "name": "gemini-bridge",
-  "description": "Claude Code plugin that hands images and questions to Gemini on your own Google AI plan.",
+  "name": "drawmate",
+  "description": "DrawMate: lets Claude Code draw, through Gemini on your own Google AI plan.",
   "owner": {
     "name": "Ankit Raikwal",
     "url": "https://github.com/AnkitRaikwal-0207"
   },
   "plugins": [
     {
-      "name": "gemini-bridge",
+      "name": "drawmate",
       "source": "./",
-      "description": "Hand images and questions to Gemini on your own Google AI plan, two ways: Google's Antigravity CLI or the Gemini website. No API keys.",
+      "description": "Claude Code can't draw. Now it can: Gemini makes your mockups, icons and images on the Google AI plan you already pay for. No API key.",
       "category": "design",
       "tags": [
         "gemini",

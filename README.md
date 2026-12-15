@@ -1,6 +1,8 @@
-# claude-gemini-bridge
+# DrawMate
 
-Claude Code can't draw. This MCP server lets it hand pictures and questions to Gemini, on the Google AI plan you already pay for, and get the result back in the same chat. Ask for a mockup, Claude writes the brief, Gemini draws it, Claude looks at it, asks for fixes, and can then build it as real code.
+**Claude Code can't draw. Now it can.**
+
+DrawMate (npm package `claude-gemini-bridge`) is a Claude Code plugin and MCP server that lets Claude hand pictures and questions to Gemini, on the Google AI plan you already pay for, and get the result back in the same chat. Ask for a mockup, Claude writes the brief, Gemini draws it, Claude looks at it, asks for fixes, and can then build it as real code.
 
 No API keys. There are two ways to run it, and you choose: set up one or both.
 
@@ -38,9 +40,9 @@ Needs Node.js 20.12 or later.
 2. Add it to Claude Code, one of these two ways:
    - **As a plugin** (the server and the design skill in one step). In Claude Code:
      ```
-     /plugin install gemini-bridge --marketplace AnkitRaikwal-0207/claude-gemini-bridge
+     /plugin install drawmate --marketplace AnkitRaikwal-0207/claude-gemini-bridge
      ```
-     On Claude Code older than 2.1.275, run `/plugin marketplace add AnkitRaikwal-0207/claude-gemini-bridge`, then `/plugin install gemini-bridge@gemini-bridge`. The first start downloads the bridge from npm, so give it a moment.
+     On Claude Code older than 2.1.275, run `/plugin marketplace add AnkitRaikwal-0207/claude-gemini-bridge`, then `/plugin install drawmate@drawmate`. The first start downloads the bridge from npm, so give it a moment.
    - **By hand**, with the setup check:
      ```
      npx -y claude-gemini-bridge setup
@@ -52,7 +54,7 @@ Needs Node.js 20.12 or later.
      On Windows it prints `cmd /c npx -y claude-gemini-bridge` instead, which Claude Code needs there.
 
    Use one, not both. Moving to the plugin later? Remove the hand-made setup first: `claude mcp remove gemini --scope user`, and delete `~/.claude/skills/gemini-design`.
-3. Restart Claude Code (or run `/reload-plugins`). `/mcp` should show `gemini` connected (as `plugin:gemini-bridge:gemini` for the plugin). Try: "Use Gemini to make a mockup of a login screen for a fitness app."
+3. Restart Claude Code (or run `/reload-plugins`). `/mcp` should show `gemini` connected (as `plugin:drawmate:gemini` for the plugin). Try: "Use Gemini to make a mockup of a login screen for a fitness app."
 
 ### From source
 

@@ -1,8 +1,8 @@
 {
-  "name": "gemini-bridge",
-  "displayName": "Gemini Bridge",
+  "name": "drawmate",
+  "displayName": "DrawMate",
   "version": "0.3.0",
-  "description": "Hand images and questions to Gemini on your own Google AI plan, two ways: Google's Antigravity CLI or the Gemini website. No API keys.",
+  "description": "Claude Code can't draw. Now it can: Gemini makes your mockups, icons and images on the Google AI plan you already pay for. No API key.",
   "author": {
     "name": "Ankit Raikwal",
     "url": "https://github.com/AnkitRaikwal-0207"

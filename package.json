@@ -1,7 +1,7 @@
 {
   "name": "claude-gemini-bridge",
   "version": "0.3.0",
-  "description": "Let Claude Code hand images and questions to Gemini on your own Google AI plan, two ways: Google's Antigravity CLI or the Gemini website. No API keys.",
+  "description": "DrawMate: Claude Code can't draw, now it can. Hands images and questions to Gemini on your own Google AI plan, through Google's Antigravity CLI or the Gemini website. No API keys.",
   "license": "MIT",
   "author": "Ankit Raikwal",
   "repository": {
@@ -27,6 +27,7 @@
     "node": ">=20.12"
   },
   "keywords": [
+    "drawmate",
     "claude-code",
     "mcp",
     "gemini",
