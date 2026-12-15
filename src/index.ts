@@ -14,7 +14,7 @@ import { getThread, setThread, type Thread } from "./threads.js";
 import { BridgeError, checkFiles, freePath, ImageLimitError, sleep, slug, stamp } from "./util.js";
 import * as web from "./web.js";
 
-const VERSION = "0.3.3";
+const VERSION = "0.3.4";
 
 if (process.argv[2] === "setup") {
   const { runSetup } = await import("./setup.js");
@@ -35,6 +35,7 @@ const server = new McpServer(
       "  if it misses the brief, call again with the same thread and describe only the change.",
       "- 'Ask Gemini', a second opinion, or a question about local files -> ask_gemini. Give it all the context; it cannot see this chat.",
       "- Quota, sign-in or install problems, or which engines are ready -> gemini_status.",
+      "- The user asks to set up the website way, or to sign in to it again -> gemini_web_login (never on your own).",
       config.apiKey ? "- Video clips -> gemini_video (then gemini_job). Voice-over -> gemini_speech. These use the user's paid API key." : "",
       "Always tell the user the saved file path. Send Gemini one clear task per call.",
     ]
@@ -301,6 +302,29 @@ server.registerTool(
     }
     lines.push("", "Choices:", ...ENGINE_CHOICES.map((c) => `- ${ENGINE_TEXT[c]}`), "", "Any single request can still name the one to use.");
     return text(lines.join("\n"));
+  }),
+);
+
+// ---------------- gemini_web_login ----------------
+
+server.registerTool(
+  "gemini_web_login",
+  {
+    title: "Sign in to the Gemini website",
+    description:
+      "Set up the website way: opens Chrome or Edge on the user's screen, on the bridge's own profile, so the user can sign in to " +
+      "gemini.google.com, then checks the sign-in. Call it only when the user asks to set up the website way or to sign in to it again. " +
+      "Before calling, tell the user: automating the Gemini website is against Google's terms and the account could be restricted, so " +
+      "sign in with a spare Google account that has their AI plan, never their main one; wait for the Gemini chat page, then close the " +
+      "window, which finishes this call.",
+    inputSchema: {},
+  },
+  safe(async () => {
+    if (!config.web.enabled) return { isError: true, content: [{ type: "text", text: "The website way is turned off (GEMINI_BRIDGE_WEB=0)." }] };
+    const lines: string[] = [];
+    const code = await web.runLogin((line) => lines.push(line));
+    const out = lines.join("\n").trim();
+    return code === 0 ? text(out) : { isError: true, content: [{ type: "text", text: out }] };
   }),
 );
 

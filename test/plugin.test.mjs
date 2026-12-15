@@ -58,7 +58,7 @@ describe("Claude Code plugin", () => {
         send({ jsonrpc: "2.0", method: "notifications/initialized" });
         send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
       });
-      assert.ok(tools.includes("gemini_image") && tools.includes("ask_gemini"));
+      assert.ok(tools.includes("gemini_image") && tools.includes("ask_gemini") && tools.includes("gemini_web_login"));
       assert.ok(Date.now() - started < 20_000);
     } finally {
       // The server exits when stdin closes; wait for it, since Windows can't delete a folder a process is in.

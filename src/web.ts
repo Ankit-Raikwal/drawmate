@@ -25,7 +25,7 @@ const TMP = path.join(os.tmpdir(), "claude-gemini-bridge", "web");
 const LOGIN_CMD = "drawmate web-login";
 const loginHelp = () =>
   `Gemini website: the bridge's browser profile is not signed in. Run \`node "${path.resolve(process.argv[1] ?? "dist/index.js")}" web-login\` ` +
-  `(or \`npx -y ${LOGIN_CMD}\`) in a terminal and sign in with your spare Google account.`;
+  `(or \`npx ${LOGIN_CMD}\`) in a terminal and sign in with your spare Google account.`;
 
 // ---------------- selectors ----------------
 
@@ -747,7 +747,7 @@ function run(opts: { prompt: string; files?: string[]; chatUrl?: string; kind: K
 export function statusLines(): string[] {
   if (!config.web.enabled) return ["Website: turned off (GEMINI_BRIDGE_WEB=0)"];
   const br = findBrowser();
-  if (!fs.existsSync(readyFile())) return [`Website: not set up (run npx -y ${LOGIN_CMD} to sign in a spare Google account)${br ? "" : "; no Chrome or Edge found"}`];
+  if (!fs.existsSync(readyFile())) return [`Website: not set up (ask Claude to set up the website way, or run npx ${LOGIN_CMD}, to sign in a spare Google account)${br ? "" : "; no Chrome or Edge found"}`];
   const blocked = limitUntil();
   return [
     `Website: ready, ${br?.name ?? "NO BROWSER FOUND"}, signed in as ${signedInAs() ?? "unknown"}`,
@@ -757,13 +757,21 @@ export function statusLines(): string[] {
   ];
 }
 
-// ---------------- sign-in (terminal) ----------------
+// ---------------- sign-in ----------------
 
-/** `drawmate web-login`: open the bridge's browser profile for the user to sign in, then check it. */
-export async function runLogin(): Promise<number> {
+/**
+ * Open the bridge's browser profile for the user to sign in, then check it. Used by `drawmate web-login`, by setup,
+ * and by the gemini_web_login tool, which passes its own log because stdout is the MCP channel there.
+ * Runs in the request queue, so it never closes a browser that a request is using.
+ */
+export function runLogin(log: (line: string) => void = (line) => console.log(line)): Promise<number> {
+  return serial(() => login(log));
+}
+
+async function login(log: (line: string) => void): Promise<number> {
   const br = findBrowser();
   if (!br) {
-    console.log("\n  ✗ No Chrome or Edge found. Install Google Chrome, or set GEMINI_WEB_BROWSER.\n");
+    log("\n  ✗ No Chrome or Edge found. Install Google Chrome, or set GEMINI_WEB_BROWSER.\n");
     return 1;
   }
   // A bridge browser still running would hold the profile.
@@ -776,7 +784,7 @@ export async function runLogin(): Promise<number> {
     }
   }
   prepareProfile();
-  console.log(
+  log(
     [
       "",
       "Gemini website: sign-in",
@@ -799,19 +807,19 @@ export async function runLogin(): Promise<number> {
     proc.on("error", () => resolve());
   });
   if (Date.now() - opened < 4000) {
-    console.log(`  ✗ ${br.name} closed straight away: the bridge's profile is open in another window. Close it and run this again.\n`);
+    log(`  ✗ ${br.name} closed straight away: the bridge's profile is open in another window. Close it and run this again.\n`);
     return 1;
   }
-  console.log("  … checking the sign-in");
+  log("  … checking the sign-in");
   try {
     const s = await ensureSession();
     await openChat(s.page, config.web.url);
     const account = await accountLabel(s.page);
     fs.writeFileSync(readyFile(), JSON.stringify({ at: new Date().toISOString(), account: account ?? "" }, null, 2));
-    console.log(`  ✓ Signed in${account ? ` (${account})` : ""}. The website way is ready to use.\n`);
+    log(`  ✓ Signed in${account ? ` (${account})` : ""}. The website way is ready to use.\n`);
     return 0;
   } catch (e) {
-    console.log(`  ✗ ${e instanceof Error ? e.message : String(e)}\n`);
+    log(`  ✗ ${e instanceof Error ? e.message : String(e)}\n`);
     return 1;
   } finally {
     await close();

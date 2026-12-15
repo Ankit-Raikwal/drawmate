@@ -37,6 +37,7 @@ With both set up you can pick per request ("draw this on the website", "ask agy"
 | `gemini_image` | Generate or edit an image (Nano Banana): UI screens, logos, icons, illustrations, edits to your own images. The image shows up in the chat and is saved to `output/`. Reuse a `thread` name to keep editing the same image. `engine`: `agy`, `web` or `both`. |
 | `ask_gemini` | Give Gemini a question or task: second opinion, review, research, or analysis of local files. `quality: "best"` is Hydrogen high on agy, Gemini 4 Neon on the website. `engine`: `agy`, `web` or `both`. |
 | `gemini_settings` | Show or change your default: `agy`, `web` or `both`. Claude calls it when you say "use the website from now on". |
+| `gemini_web_login` | Sets up the website way from inside Claude Code: opens a browser window for you to sign in with a spare Google account, then checks it. Claude calls it only when you ask ("set up the website way"). |
 | `gemini_status` | Both ways side by side: set up and signed in, quota left and when it refreshes, today's website use, your default. |
 | `gemini_video`, `gemini_job`, `gemini_speech`, `gemini_models` | Optional pro mode, only when `GEMINI_API_KEY` is set. Billed to that key. |
 
@@ -49,8 +50,10 @@ Needs Node.js 20.12 or later. There are three ways to install it, all running th
 | Install as | Command | Good for |
 |---|---|---|
 | Claude Code plugin | `/plugin install drawmate --marketplace Ankit-Raikwal/drawmate` | Most people: the server and the design skill in one step |
-| CLI, from npm | `npx -y drawmate setup` | Adding it by hand with `claude mcp add` |
+| CLI, from npm | `npx drawmate setup` | Adding it by hand with `claude mcp add` |
 | From source | `git clone https://github.com/Ankit-Raikwal/drawmate.git` | Reading or changing the code first |
+
+You don't need `npm install`: the plugin and `npx` fetch DrawMate for you. The first time you run an `npx` command, npm asks `Ok to proceed?`; answer `y`.
 
 Step by step:
 
@@ -58,7 +61,7 @@ Step by step:
    - **agy:** install Antigravity CLI, then `agy login` with the Google account that has your AI plan.
      - Windows (PowerShell): `irm https://antigravity.google/cli/install.ps1 | iex`
      - macOS / Linux: `curl -fsSL https://antigravity.google/cli/install.sh | bash`
-   - **The website:** read [the website way](#the-website-way) first, then run `npx -y drawmate web-login` and sign in with a spare account.
+   - **The website:** read [the website way](#the-website-way) first. You don't run anything separately: `npx drawmate setup` asks whether to set it up, and with the plugin you ask Claude to "set up the website way". Either opens a browser window where you sign in with a spare account.
 2. Add it to Claude Code as a plugin or by hand (or [from source](#from-source)):
    - **As a plugin** (the server and the design skill in one step). In Claude Code:
      ```
@@ -67,9 +70,9 @@ Step by step:
      On Claude Code older than 2.1.275, run `/plugin marketplace add Ankit-Raikwal/drawmate`, then `/plugin install drawmate@drawmate`. The first start builds the bridge from the plugin's own source, which takes a few seconds; if it can't, it runs the same version from npm through `npx`.
    - **By hand**, with the setup check:
      ```
-     npx -y drawmate setup
+     npx drawmate setup
      ```
-     It shows which ways are ready, signs agy in if needed, installs the design skill to `~/.claude/skills/`, and prints the command to register the server:
+     It shows which ways are ready, signs agy in if needed, offers to sign in the website way, installs the design skill to `~/.claude/skills/`, and prints the command to register the server:
      ```
      claude mcp add --scope user gemini -- npx -y drawmate
      ```
@@ -114,13 +117,13 @@ To keep use low, the bridge runs `agy` on its cheapest model (`gemini-4-hydrogen
 
 **Google's terms don't allow automating the Gemini website, and the account could be restricted.** Use a spare Google account that has your AI plan (a family-shared member works), never your main one.
 
-Sign in once:
+Sign in once, in whichever way suits you:
 
-```
-npx -y drawmate web-login
-```
+- With the plugin: ask Claude to "set up the website way".
+- By hand: `npx drawmate setup` asks whether to set it up.
+- To sign in again later (for example after Google signs you out): `npx drawmate web-login`. From a clone: `node dist/index.js web-login`.
 
-(From a clone: `node dist/index.js web-login`.) That opens Chrome or Edge (whichever is installed) with the bridge's own profile in `~/.claude-gemini-bridge/web/profile`. Sign in with the spare account, wait for the Gemini page, close the window. The bridge checks the sign-in and the website way is ready. Treat that profile folder like a password.
+Each opens Chrome or Edge (whichever is installed) with the bridge's own profile in `~/.claude-gemini-bridge/web/profile`. Sign in with the spare account, wait for the Gemini page, close the window. The bridge checks the sign-in and the website way is ready. Treat that profile folder like a password.
 
 How it works:
 
