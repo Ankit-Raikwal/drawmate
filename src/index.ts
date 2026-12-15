@@ -14,7 +14,7 @@ import { getThread, setThread, type Thread } from "./threads.js";
 import { BridgeError, checkFiles, freePath, ImageLimitError, sleep, slug, stamp } from "./util.js";
 import * as web from "./web.js";
 
-const VERSION = "0.3.4";
+const VERSION = "0.3.5";
 
 if (process.argv[2] === "setup") {
   const { runSetup } = await import("./setup.js");
@@ -28,7 +28,7 @@ const server = new McpServer(
     instructions: [
       "Bridge to Google Gemini on the user's own Google AI plan. There are two ways to run it, and the user chooses:",
       "  agy = Google's Antigravity CLI (official, no account risk); web = the Gemini website in a browser on the user's",
-      "  spare account (more images a day, Gemini 4 Neon; against Google's terms); both = whichever has room.",
+      "  spare account (more images a day, Gemini 4 Neon; Google can restrict accounts that automate its website); both = whichever has room.",
       "  If the user names one ('use the website', 'use agy'), pass engine on that call; to change their default, use gemini_settings.",
       "- Any picture (UI/UX mockups, app or web screens, logos, icons, illustrations, photos, edits to an image) -> gemini_image.",
       "  Write a precise visual brief (layout, components, colors, exact text, style, aspect ratio). Look at the returned image;",
@@ -94,13 +94,26 @@ const engineParam = z
   .optional()
   .describe(
     "Which of the two ways to use. agy: Google's Antigravity CLI (official, no account risk). web: the Gemini website in a " +
-      "browser on the user's spare account (more images a day, Gemini 4 Neon; against Google's terms). both: whichever has " +
+      "browser on the user's spare account (more images a day, Gemini 4 Neon). both: whichever has " +
       "room, switching when one runs out. Leave it out to use the user's default; pass it when the user names one for this request.",
   );
 
 /** Set up enough to try: agy found, or the website signed in. */
 const isSetUp = (e: Engine) => (e === "web" ? web.ready() : !!agy.findAgy());
-const engineEnv = (): EngineEnv => ({ chosen: chosenEngine(), isSetUp, webStatusLine: () => web.statusLines()[0] });
+/** Shown on a request when neither way is set up yet: both ways, side by side, and how Claude sets up each one. */
+const setupHelp = () =>
+  [
+    "DrawMate isn't set up yet. It works in two ways; ask the user which one they want (or both), set it up, then send this request again.",
+    "",
+    "1. agy, Google's Antigravity CLI: official, no account risk, about 13 images per 5 hours on a Google AI Pro trial.",
+    `   Set up: run Google's installer${process.platform === "win32" ? " in PowerShell" : ""}: ${agy.INSTALL_CMD}`,
+    "   then run `agy login`, which opens Google sign-in for the account that has the user's Google AI plan.",
+    "2. The Gemini website: more images a day, and Gemini 4 Neon for questions. Google can restrict accounts that automate its",
+    "   website, so we recommend a spare Google account that has the AI plan, not the user's main one.",
+    "   Set up: call gemini_web_login, which opens a browser window for the user to sign in.",
+  ].join("\n");
+
+const engineEnv = (): EngineEnv => ({ chosen: chosenEngine(), isSetUp, webStatusLine: () => web.statusLines()[0], setupHelp });
 
 /** The user's default: what they chose, else whatever is set up (both when both are). */
 const defaultEngine = () => resolveDefaultEngine(engineEnv());
@@ -314,8 +327,8 @@ server.registerTool(
     description:
       "Set up the website way: opens Chrome or Edge on the user's screen, on the bridge's own profile, so the user can sign in to " +
       "gemini.google.com, then checks the sign-in. Call it only when the user asks to set up the website way or to sign in to it again. " +
-      "Before calling, tell the user: automating the Gemini website is against Google's terms and the account could be restricted, so " +
-      "sign in with a spare Google account that has their AI plan, never their main one; wait for the Gemini chat page, then close the " +
+      "Before calling, tell the user: Google can restrict accounts that automate its website, so we recommend " +
+      "a spare Google account that has their AI plan, not their main one; they wait for the Gemini chat page, then close the " +
       "window, which finishes this call.",
     inputSchema: {},
   },

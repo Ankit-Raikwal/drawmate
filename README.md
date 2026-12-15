@@ -27,7 +27,7 @@ No API keys. There are two ways to run it, and you choose: set up one or both.
 | Models for questions | Gemini 4 Hydrogen (low to xhigh) | Gemini 4 Hydrogen, and Gemini 4 Neon ("Deeper analysis") |
 | Speed | Image about 35–40 s, question about 20 s | Image about 60 s, question 20–35 s, plus a short wait between requests |
 | Local files | Read directly | Uploaded through the page |
-| Account risk | None: Google's Antigravity FAQ allows calling `agy` as a tool from another agent | **Against Google's terms; the account could be restricted.** Use a spare Google account with your AI plan, never your main one |
+| Account risk | None: Google's Antigravity FAQ allows calling `agy` as a tool from another agent | Google can restrict accounts that automate its website, so we recommend a spare Google account with your AI plan, not your main one |
 | Breaks when | Rarely | Google changes the Gemini page (until the bridge is updated) |
 
 With both set up you can pick per request ("draw this on the website", "ask agy"), or set a default: `agy`, `web`, or `both` (whichever has room, switching when one runs out). If you never choose, the default follows what you set up. Every result says which way made it.
@@ -54,6 +54,8 @@ Needs Node.js 20.12 or later. There are three ways to install it, all running th
 | From source | `git clone https://github.com/Ankit-Raikwal/drawmate.git` | Reading or changing the code first |
 
 You don't need `npm install`: the plugin and `npx` fetch DrawMate for you. The first time you run an `npx` command, npm asks `Ok to proceed?`; answer `y`.
+
+Skipped a step? Ask for an image anyway: Claude tells you both ways, asks which one you want, and sets it up with you.
 
 Step by step:
 
@@ -115,7 +117,7 @@ To keep use low, the bridge runs `agy` on its cheapest model (`gemini-4-hydrogen
 
 ## The website way
 
-**Google's terms don't allow automating the Gemini website, and the account could be restricted.** Use a spare Google account that has your AI plan (a family-shared member works), never your main one.
+We recommend a spare Google account that has your AI plan (a family-shared member works), not your main one. Google's terms don't allow automating the Gemini website, and Google can restrict accounts that do it.
 
 Sign in once, in whichever way suits you:
 

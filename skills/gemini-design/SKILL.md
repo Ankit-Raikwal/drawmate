@@ -39,7 +39,7 @@ Treat the approved image as the design spec and implement it in the project's st
 The bridge runs Gemini in one of two ways, and the user decides which:
 
 - **agy**: Google's Antigravity CLI. Official, no account risk. About 13 images per 5 hours on a Pro trial.
-- **web**: the Gemini website in a browser on the user's spare account. More images a day (the bridge caps at 40), Gemini 4 Neon for questions, a little slower. Against Google's terms.
+- **web**: the Gemini website in a browser on the user's spare account. More images a day (the bridge caps at 40), Gemini 4 Neon for questions, a little slower. Google can restrict accounts that automate its website, hence the spare account.
 - **both**: whichever has room, switching when one runs out.
 
 If the user names one for a request ("draw this on the website", "use agy"), pass `engine` on that call. If they want it from now on, call `gemini_settings` with `default_engine`. Otherwise leave `engine` out: their default applies. Each result ends with the way that made it; tell the user when it switched (the result says so).

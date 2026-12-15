@@ -1,6 +1,6 @@
 {
   "name": "drawmate",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "DrawMate: Claude Code can't draw, now it can. Hands images and questions to Gemini on your own Google AI plan, through Google's Antigravity CLI or the Gemini website. No API keys.",
   "license": "MIT",
   "author": "Ankit Raikwal",

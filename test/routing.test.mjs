@@ -36,9 +36,20 @@ describe("planEngines", () => {
     assert.deepEqual(planEngines(undefined, { conversation: "u1", engine: "web", updated: "" }, env), ["web", "agy"]);
   });
 
-  it("filters out engines that are not set up and falls back to agy if none are", () => {
+  it("filters out engines that are not set up", () => {
     assert.deepEqual(planEngines("both", { conversation: "u1", engine: "web", updated: "" }, { isSetUp: (e) => e === "agy" }), ["agy"]);
-    assert.deepEqual(planEngines("both", undefined, { isSetUp: () => false }), ["agy"]);
+  });
+
+  it("offers both ways when nothing is set up and the request names none", () => {
+    const env = { isSetUp: () => false, setupHelp: () => "pick agy or the website" };
+    for (const arg of [undefined, "both"]) {
+      assert.throws(() => planEngines(arg, undefined, env), (err) => err instanceof UnavailableError && /pick agy or the website/.test(err.message));
+    }
+    assert.throws(() => planEngines(undefined, undefined, { ...env, chosen: "agy" }), /pick agy or the website/);
+  });
+
+  it("still runs agy when it is named and nothing is set up, so agy's install help shows", () => {
+    assert.deepEqual(planEngines("agy", undefined, { isSetUp: () => false }), ["agy"]);
   });
 });
 

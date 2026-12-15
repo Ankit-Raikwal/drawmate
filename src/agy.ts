@@ -16,11 +16,14 @@ export const dataDir = () => process.env.AGY_DATA_DIR || path.join(os.homedir(),
 const WORK_DIR = path.join(os.tmpdir(), "claude-gemini-bridge", "work");
 const IMAGE_EXT = /\.(png|jpe?g|webp)$/i;
 
+/** Google's installer for Antigravity CLI, for this system's shell (PowerShell on Windows). */
+export const INSTALL_CMD = IS_WIN
+  ? "irm https://antigravity.google/cli/install.ps1 | iex"
+  : "curl -fsSL https://antigravity.google/cli/install.sh | bash";
+
 export const INSTALL_HELP = IS_WIN
-  ? "Install Antigravity CLI in PowerShell:  irm https://antigravity.google/cli/install.ps1 | iex\n" +
-    "(or: winget install Google.AntigravityCLI), then run `agy login` once and restart Claude Code."
-  : "Install Antigravity CLI:  curl -fsSL https://antigravity.google/cli/install.sh | bash\n" +
-    "then run `agy login` once and restart Claude Code.";
+  ? `Install Antigravity CLI in PowerShell:  ${INSTALL_CMD}\n(or: winget install Google.AntigravityCLI), then run \`agy login\` once.`
+  : `Install Antigravity CLI:  ${INSTALL_CMD}\nthen run \`agy login\` once.`;
 
 export const LOGIN_HELP =
   "agy is not signed in. Run `agy login` in a terminal and sign in with the Google account that has your " +
@@ -44,10 +47,11 @@ function windowsRegistryPath(): string[] {
   return dirs;
 }
 
-let found: string | null | undefined;
+let found: string | undefined;
 
+/** Where agy is. Only a hit is remembered, so installing agy while Claude Code runs works without a restart. */
 export function findAgy(): string | null {
-  if (found !== undefined) return found;
+  if (found && fs.existsSync(found)) return found;
   const candidates: string[] = [];
   if (config.agy.path) candidates.push(config.agy.path);
   const pathDirs = (process.env.PATH ?? "").split(path.delimiter);
@@ -55,8 +59,8 @@ export function findAgy(): string | null {
   candidates.push(...pathDirs.filter(Boolean).map((d) => path.join(d.trim(), EXE)));
   if (IS_WIN) candidates.push(path.join(process.env.LOCALAPPDATA ?? "", "agy", "bin", EXE));
   else candidates.push(path.join(os.homedir(), ".local", "bin", EXE), "/opt/homebrew/bin/agy", "/usr/local/bin/agy", "/usr/bin/agy");
-  found = candidates.find((c) => c && fs.existsSync(c) && fs.statSync(c).isFile()) ?? null;
-  return found;
+  found = candidates.find((c) => c && fs.existsSync(c) && fs.statSync(c).isFile());
+  return found ?? null;
 }
 
 function requireAgy(): string {

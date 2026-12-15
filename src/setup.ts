@@ -59,7 +59,8 @@ async function checkAgy(): Promise<string | undefined> {
 
 /** Way 2: the Gemini website signed in on the bridge's browser profile? */
 async function checkWeb(launch: string): Promise<boolean> {
-  console.log("\nWay 2: the Gemini website in a browser. More images a day and Gemini 4 Neon; against Google's terms, so use a spare account.");
+  console.log("\nWay 2: the Gemini website in a browser. More images a day and Gemini 4 Neon.");
+  console.log("  Google can restrict accounts that automate its website, so we recommend a spare Google account.");
   const br = web.findBrowser();
   if (!br) {
     no("No Chrome or Edge found. Install Google Chrome to use this way.");

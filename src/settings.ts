@@ -41,6 +41,6 @@ export const ENGINE_NAME: Record<Engine, string> = { agy: "agy", web: "the Gemin
 
 export const ENGINE_TEXT: Record<EngineChoice, string> = {
   agy: "agy: Google's Antigravity CLI (official, no account risk)",
-  web: "web: the Gemini website in a browser (more images a day, Gemini 4 Neon; against Google's terms, use a spare account)",
+  web: "web: the Gemini website in a browser (more images a day, Gemini 4 Neon; we recommend a spare Google account)",
   both: "both: whichever has room, switching to the other when one runs out",
 };
