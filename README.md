@@ -6,6 +6,14 @@
 
 <p align="center"><strong>Claude Code can't draw. Now it can.</strong></p>
 
+<p align="center">
+  <a href="https://github.com/Ankit-Raikwal/drawmate/actions/workflows/ci.yml"><img src="https://github.com/Ankit-Raikwal/drawmate/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://www.npmjs.com/package/drawmate"><img src="https://img.shields.io/npm/v/drawmate" alt="npm version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
+
+<p align="center"><a href="#setup">Install</a> · <a href="#what-it-runs">What it runs</a> · <a href="#privacy">Privacy</a></p>
+
 ![DrawMate demo: Claude Code asks Gemini for a landing page mockup, refines it, builds it as HTML and CSS, gets a second opinion from Gemini, then makes an app icon](docs/demo.gif)
 
 DrawMate (formerly `claude-gemini-bridge`) is a Claude Code plugin and MCP server that lets Claude hand pictures and questions to Gemini, on the Google AI plan you already pay for, and get the result back in the same chat. Ask for a mockup, Claude writes the brief, Gemini draws it, Claude looks at it, asks for fixes, and can then build it as real code.
@@ -36,14 +44,22 @@ It also installs a `gemini-design` skill that teaches Claude the brief → draw 
 
 ## Setup
 
-Needs Node.js 20.12 or later.
+Needs Node.js 20.12 or later. There are three ways to install it, all running the same code:
+
+| Install as | Command | Good for |
+|---|---|---|
+| Claude Code plugin | `/plugin install drawmate --marketplace Ankit-Raikwal/drawmate` | Most people: the server and the design skill in one step |
+| CLI, from npm | `npx -y drawmate setup` | Adding it by hand with `claude mcp add` |
+| From source | `git clone https://github.com/Ankit-Raikwal/drawmate.git` | Reading or changing the code first |
+
+Step by step:
 
 1. Set up one or both ways:
    - **agy:** install Antigravity CLI, then `agy login` with the Google account that has your AI plan.
      - Windows (PowerShell): `irm https://antigravity.google/cli/install.ps1 | iex`
      - macOS / Linux: `curl -fsSL https://antigravity.google/cli/install.sh | bash`
    - **The website:** read [the website way](#the-website-way) first, then run `npx -y drawmate web-login` and sign in with a spare account.
-2. Add it to Claude Code, one of these two ways:
+2. Add it to Claude Code as a plugin or by hand (or [from source](#from-source)):
    - **As a plugin** (the server and the design skill in one step). In Claude Code:
      ```
      /plugin install drawmate --marketplace Ankit-Raikwal/drawmate
@@ -72,6 +88,16 @@ npm run setup
 ```
 
 Use `node dist/index.js web-login` for the website sign-in. Setup prints a registration command that points at your clone.
+
+## What it runs
+
+When you add the marketplace, Claude Code warns that its plugins "can run code on your computer". Here is everything DrawMate runs, so you can decide:
+
+- **What it installs:** one MCP server (`gemini`, started with `node plugin/start.mjs`) and one skill (`gemini-design`, plain instructions for Claude). No hooks, slash commands or agents: it acts only when Claude calls one of its tools.
+- **On first start:** it builds itself from the TypeScript in [`src/`](src) (about 2,200 lines) with the TypeScript compiler. If that can't work, it runs the same version from npm through `npx`.
+- **Programs it starts:** `agy`, in an empty temporary folder; for the website way, your installed Chrome or Edge, off screen, on its own profile. On Windows it also uses `reg` to find agy and `taskkill` to stop a run that hangs.
+- **Where it connects:** Google only (agy, gemini.google.com and Google sign-in), plus npm for that first-start fallback, and Google's Gemini API in pro mode. The hosts are listed in [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json). No telemetry.
+- **What it reads and writes:** only the files you ask it to use, plus its own output and settings. See [Privacy](#privacy).
 
 ## Way 1: agy
 
