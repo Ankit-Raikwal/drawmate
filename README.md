@@ -34,7 +34,7 @@ With both set up you can pick per request ("draw this on the website", "ask agy"
 
 | Tool | What it does |
 |---|---|
-| `gemini_image` | Generate or edit an image (Nano Banana): UI screens, logos, icons, illustrations, edits to your own images. The image shows up in the chat and is saved to `output/`. Reuse a `thread` name to keep editing the same image. `engine`: `agy`, `web` or `both`. |
+| `gemini_image` | Generate or edit an image: UI screens, logos, icons, illustrations, edits to your own images. The image shows up in the chat and is saved to `output/`. Reuse a `thread` name to keep editing the same image. `engine`: `agy`, `web` or `both`. |
 | `ask_gemini` | Give Gemini a question or task: second opinion, review, research, or analysis of local files. `quality: "best"` is Hydrogen high on agy, Gemini 4 Neon on the website. `engine`: `agy`, `web` or `both`. |
 | `gemini_settings` | Show or change your default: `agy`, `web` or `both`. Claude calls it when you say "use the website from now on". |
 | `gemini_web_login` | Sets up the website way from inside Claude Code: opens a browser window for you to sign in with a spare Google account, then checks it. Claude calls it only when you ask ("set up the website way"). |

@@ -1,7 +1,7 @@
 {
   "name": "drawmate",
-  "version": "0.3.7",
-  "description": "DrawMate: Claude Code can't draw, now it can. Hands images and questions to Gemini on your own Google AI plan, through Google's Antigravity CLI or the Gemini website. No API keys.",
+  "version": "0.3.8",
+  "description": "DrawMate: an image generator for Claude Code. Gemini makes your mockups, icons and illustrations on your own Google AI plan, through Google's Antigravity CLI or the Gemini website, and gives second opinions too. No API key.",
   "license": "MIT",
   "author": "Ankit Raikwal",
   "repository": {
@@ -35,7 +35,17 @@
     "gemini-web",
     "image-generation",
     "nano-banana",
-    "ui-mockup"
+    "ui-mockup",
+    "claude",
+    "claude-code-plugin",
+    "claude-gemini",
+    "google-gemini",
+    "mcp-server",
+    "model-context-protocol",
+    "image-generator",
+    "ai-image-generator",
+    "text-to-image",
+    "icon-generator"
   ],
   "scripts": {
     "build": "tsc",

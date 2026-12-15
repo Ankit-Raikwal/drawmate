@@ -15,7 +15,10 @@
         "gemini",
         "image-generation",
         "ui-mockup",
-        "mcp"
+        "mcp",
+        "claude-code",
+        "image-generator",
+        "text-to-image"
       ]
     }
   ]
