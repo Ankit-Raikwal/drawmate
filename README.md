@@ -46,7 +46,7 @@ Needs Node.js 20.12 or later.
      ```
      /plugin install drawmate --marketplace Ankit-Raikwal/drawmate
      ```
-     On Claude Code older than 2.1.275, run `/plugin marketplace add Ankit-Raikwal/drawmate`, then `/plugin install drawmate@drawmate`. The first start downloads the bridge from npm, so give it a moment.
+     On Claude Code older than 2.1.275, run `/plugin marketplace add Ankit-Raikwal/drawmate`, then `/plugin install drawmate@drawmate`. The first start builds the bridge from the plugin's own source, which takes a few seconds; if it can't, it runs the same version from npm through `npx`.
    - **By hand**, with the setup check:
      ```
      npx -y drawmate setup
@@ -127,6 +127,12 @@ node scripts/smoke.mjs gemini_image '{"prompt":"app icon for a meditation app, m
 node scripts/smoke.mjs gemini_image '{"prompt":"make the background teal","thread":"icon"}'
 node scripts/smoke.mjs ask_gemini '{"prompt":"why is the sky blue?","engine":"web","quality":"best"}'
 ```
+
+## Privacy
+
+DrawMate has no server of its own and sends no telemetry. Your prompts, and any files you ask it to use, go to Google: through agy on the Google account you signed in with, or through gemini.google.com in a browser on your computer. In pro mode they go to Google's Gemini API with your key. What Google does with them is covered by Google's terms for that account.
+
+On your computer it keeps generated images in `output/` of your project, thread names in `output/.gemini-threads.json`, and your settings, quota state and the website's browser profile (which holds that Google sign-in) in `~/.claude-gemini-bridge`. If a website step fails, it saves a screenshot of the page in your temp folder (`claude-gemini-bridge/web`) and names it in the error. agy keeps its own conversation history in `~/.gemini/antigravity-cli`. Delete those folders to remove everything.
 
 ## Limits
 

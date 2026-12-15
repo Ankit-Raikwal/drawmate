@@ -10,6 +10,10 @@
   "homepage": "https://github.com/Ankit-Raikwal/drawmate#readme",
   "repository": "https://github.com/Ankit-Raikwal/drawmate",
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/Ankit-Raikwal/drawmate#readme",
+  "supportUrl": "https://github.com/Ankit-Raikwal/drawmate/issues",
+  "privacyPolicyUrl": "https://github.com/Ankit-Raikwal/drawmate#privacy",
   "keywords": [
     "gemini",
     "mcp",
