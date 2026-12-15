@@ -14,7 +14,7 @@ import { getThread, setThread, type Thread } from "./threads.js";
 import { BridgeError, checkFiles, freePath, ImageLimitError, sleep, slug, stamp } from "./util.js";
 import * as web from "./web.js";
 
-const VERSION = "0.3.2";
+const VERSION = "0.3.3";
 
 if (process.argv[2] === "setup") {
   const { runSetup } = await import("./setup.js");
