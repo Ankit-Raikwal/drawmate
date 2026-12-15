@@ -14,7 +14,7 @@ import { getThread, setThread, type Thread } from "./threads.js";
 import { BridgeError, checkFiles, freePath, ImageLimitError, sleep, slug, stamp } from "./util.js";
 import * as web from "./web.js";
 
-const VERSION = "0.3.5";
+const VERSION = "0.3.6";
 
 if (process.argv[2] === "setup") {
   const { runSetup } = await import("./setup.js");
@@ -87,7 +87,19 @@ const RULES =
 const imageLimitText = (until: Date) =>
   `Gemini's image limit for this 5-hour window is used up. It resets ${agy.when(until)}.\n` +
   "This limit is separate from the percentages agy usage shows. Text questions (ask_gemini) still work. " +
-  "Tell the user, and offer to run the image then; don't retry before that.";
+  "Tell the user, and offer to run the image then; don't retry with agy before that.\n" +
+  websiteOffer();
+
+/** The other way to draw, for when agy's image limit is used up. */
+function websiteOffer(): string {
+  if (!config.web.enabled) return "";
+  if (web.ready())
+    return "The Gemini website way is set up too: offer to draw this there now (gemini_image with engine web).";
+  return (
+    "The Gemini website way gives more images a day and isn't set up yet. Tell the user about it and offer to set it up with " +
+    "gemini_web_login: Google can restrict accounts that automate its website, so we recommend a spare Google account."
+  );
+}
 
 const engineParam = z
   .enum(ENGINE_CHOICES)
@@ -108,6 +120,7 @@ const setupHelp = () =>
     "1. agy, Google's Antigravity CLI: official, no account risk, about 13 images per 5 hours on a Google AI Pro trial.",
     `   Set up: run Google's installer${process.platform === "win32" ? " in PowerShell" : ""}: ${agy.INSTALL_CMD}`,
     "   then run `agy login`, which opens Google sign-in for the account that has the user's Google AI plan.",
+    `   Already installed? DrawMate didn't find it: set the AGY_PATH environment variable to the full path of ${agy.EXE}, then restart Claude Code.`,
     "2. The Gemini website: more images a day, and Gemini 4 Neon for questions. Google can restrict accounts that automate its",
     "   website, so we recommend a spare Google account that has the AI plan, not the user's main one.",
     "   Set up: call gemini_web_login, which opens a browser window for the user to sign in.",

@@ -10,7 +10,7 @@ import { config } from "./config.js";
 import { BridgeError, BusyError, killTree, QuotaError, UnavailableError } from "./util.js";
 
 const IS_WIN = process.platform === "win32";
-const EXE = IS_WIN ? "agy.exe" : "agy";
+export const EXE = IS_WIN ? "agy.exe" : "agy";
 
 export const dataDir = () => process.env.AGY_DATA_DIR || path.join(os.homedir(), ".gemini", "antigravity-cli");
 const WORK_DIR = path.join(os.tmpdir(), "claude-gemini-bridge", "work");
