@@ -1,9 +1,10 @@
 {
   "name": "drawmate",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "description": "DrawMate: an image generator for Claude Code. Gemini makes your mockups, icons and illustrations on your own Google AI plan, through Google's Antigravity CLI or the Gemini website, and gives second opinions too. No API key.",
   "license": "MIT",
   "author": "Ankit Raikwal",
+  "mcpName": "io.github.Ankit-Raikwal/drawmate",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Ankit-Raikwal/drawmate.git"

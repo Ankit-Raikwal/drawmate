@@ -10,12 +10,24 @@ const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8")
 const pkg = JSON.parse(read("package.json"));
 const plugin = JSON.parse(read(".claude-plugin/plugin.json"));
 const market = JSON.parse(read(".claude-plugin/marketplace.json"));
+const registry = JSON.parse(read("server.json"));
 
 describe("Claude Code plugin", () => {
   it("has the same version as the npm package and the server", () => {
     // The plugin builds from its own source and falls back to the npm release named by package.json: keep them in step.
     assert.equal(plugin.version, pkg.version);
     assert.equal(read("src/index.ts").match(/const VERSION = "([^"]+)"/)?.[1], pkg.version);
+  });
+
+  it("matches the MCP Registry listing in server.json", () => {
+    // The registry checks the npm release named here for the same mcpName, so name and versions must agree.
+    assert.equal(registry.name, pkg.mcpName);
+    assert.equal(registry.version, pkg.version);
+    assert.deepEqual(
+      registry.packages.map((p) => [p.registryType, p.identifier, p.version, p.transport.type]),
+      [["npm", pkg.name, pkg.version, "stdio"]],
+    );
+    assert.ok(registry.description.length <= 100);
   });
 
   it("is listed once in the marketplace, from the repo root, with its version only in plugin.json", () => {
